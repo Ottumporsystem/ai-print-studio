@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>AI Print & Photo Studio - ស្ទូឌីយោព្រីនឯកសារឆ្លាតវៃ</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖨️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- OpenCV.js (Document Edge Detection & Magic Pro Filter) -->
+  <script>
+    window.cvReadyFlag = false;
+    window.Module = {
+      onRuntimeInitialized() {
+        window.cvReadyFlag = true;
+        if (typeof window.onCvReadyCallback === 'function') window.onCvReadyCallback();
+      }
+    };
+  </script>
+  <script async src="https://docs.opencv.org/4.8.0/opencv.js"></script>
+
+  <!-- MediaPipe Selfie Segmentation (Client-Side AI Background Removal - 100% Preserves Face) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+
+  <!-- jsPDF (Export A4 PDF & 15x10cm Print PDF) -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Kantumruy Pro', 'Khmer OS Siemreap', 'Leelawadee UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .status-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill.ready {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #15803d;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 14px 20px 0;
+      max-width: 1400px;
+      margin: 0 auto;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      border-bottom: none;
+      background: #e2e8f0;
+      color: #334155;
+      padding: 10px 18px;
+      border-radius: 10px 10px 0 0;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { background: #cbd5e1; }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      border-color: var(--border);
+      box-shadow: 0 -2px 0 var(--primary) inset;
+    }
+
+    /* Main Container */
+    .main-wrap {
+      max-width: 1400px;
+      margin: 0 auto 30px;
+      padding: 0 20px;
+    }
+    .tab-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0 12px 12px 12px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .tab-panel.active { display: block; }
+
+    /* Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .controls-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #f1f5f9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-accent:hover:not(:disabled) { background: #0d5e57; }
+    .btn-danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+    .btn-sm { padding: 6px 10px; font-size: 0.82rem; }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .upload-box {
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      background: #fff;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-box:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .upload-box input { display: none; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.86rem;
+    }
+    .field label {
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    select, input[type="number"] {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    /* Segmented Pills */
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .seg-btn {
+      padding: 7px 8px;
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+    }
+    .seg-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Color Swatches */
+    .swatches {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .swatch.active {
+      border-color: var(--text);
+      transform: scale(1.12);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary);
+    }
+
+    /* Canvas Preview Areas */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 760px) {
+      .stage-grid { grid-template-columns: 1fr; }
+    }
+    .canvas-box {
+      background: #e2e8f0;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 380px;
+      position: relative;
+      overflow: hidden;
+    }
+    .canvas-box h4 {
+      margin: 0 0 8px;
+      font-size: 0.85rem;
+      color: #334155;
+      background: rgba(255,255,255,0.9);
+      padding: 3px 10px;
+      border-radius: 999px;
+      align-self: flex-start;
+    }
+    canvas.preview {
+      max-width: 100%;
+      max-height: 520px;
+      background: #fff;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+      border-radius: 4px;
+      touch-action: none;
+    }
+
+    /* ID Photo Stage */
+    .id-stage-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .id-canvas-holder {
+      position: relative;
+      display: inline-block;
+      cursor: grab;
+    }
+    .id-canvas-holder:active { cursor: grabbing; }
+
+    /* Print Sheet Tray */
+    .tray-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 54px;
+      padding: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .tray-item {
+      width: 52px;
+      height: 64px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      cursor: pointer;
+      position: relative;
+      background: #f1f5f9;
+    }
+    .tray-item.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.25);
+    }
+    .tray-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: #fff;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border-left: 3px solid var(--primary);
+    }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.85);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--primary);
+      z-index: 10;
+    }
+    .loading-overlay.show { display: flex; }
+
+    /* Future Modules Grid */
+    .future-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .future-card {
+      border: 1px dashed var(--border);
+      background: var(--surface-alt);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .future-card h3 { margin: 0 0 6px; font-size: 1rem; color: var(--primary); }
+    .future-card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+
+    /* Print Area (Hidden on screen, visible only when printing) */
+    #printOnlyContainer { display: none; }
+    @media print {
+      body > *:not(#printOnlyContainer) { display: none !important; }
+      #printOnlyContainer {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 100vw;
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+      }
+      #printOnlyImg {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    }
+  </style>
+  <style id="dynamicPrintStyle"></style>
+</head>
+<body>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">AI Print Studio</span>
+      <span>កម្មវិធីជំនួយព្រីន និងកែរូបថតឆ្លាតវៃ</span>
+    </div>
+    <div class="status-pills">
+      <div class="pill" id="cvStatusPill"><span class="dot"></span> <span>OpenCV: កំពុងផ្ទុក...</span></div>
+      <div class="pill" id="aiStatusPill"><span class="dot"></span> <span>AI កាត់ផ្ទៃ: រង់ចាំប្រើ</span></div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="nav-tabs">
+    <button class="tab-btn active" data-tab="tab-scan">១. ស្កេនឯកសារ Magic Pro</button>
+    <button class="tab-btn" data-tab="tab-id">២. កែរូបថតកាត (រក្សាមុខដើម)</button>
+    <button class="tab-btn" data-tab="tab-print">៣. ផ្ទាំងព្រីនរូបថត 15×10 cm</button>
+    <button class="tab-btn" data-tab="tab-more">៤. មុខងារបន្ថែម (+)</button>
+  </nav>
+
+  <main class="main-wrap">
+
+    <!-- =========================================================
+         TAB 1: DOCUMENT SCANNER (MAGIC PRO)
+         ========================================================= -->
+    <section id="tab-scan" class="tab-panel active">
+      <div class="workspace">
+        <aside class="controls-card">
+          <div class="upload-box" onclick="document.getElementById('scanInput').click()">
+            <input type="file" id="scanInput" accept="image/*" />
+            <strong>+ បញ្ចូលរូបថតឯកសារ</strong>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">ចុចជ្រើសរើសរូបភាព ឬថតឯកសារ</div>
+          </div>
+
+          <div class="hint">
+            <strong>គន្លឹះ៖</strong> ប្រព័ន្ធនឹងស្វែងរកជ្រុងក្រដាសទាំង ៤ ដោយស្វ័យប្រវត្តិ។ អ្នកអាចអូសរង្វង់ពណ៌ខៀវលើរូបខាងឆ្វេងដើម្បីតម្រូវជ្រុងដោយដៃបាន។
+          </div>
+
+          <div>
+            <div class="section-title">តម្រងពណ៌ (CamScanner Mode)</div>
+            <div class="seg-group" id="scanModeGroup">
+              <button class="seg-btn active" data-mode="magic">✨ Magic Pro</button>
+              <button class="seg-btn" data-mode="bw">📄 ស-ខ្មៅ (B&W)</button>
+              <button class="seg-btn" data-mode="gray">🌫️ ប្រផេះ (Gray)</button>
+              <button class="seg-btn" data-mode="orig">🖼️ ពណ៌ដើម</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>កម្រិតពន្លឺស & ភាពច្បាស់ Magic Pro <span id="scanStrengthVal">1.30</span></label>
+            <input type="range" id="scanStrength" min="1.0" max="1.8" step="0.05" value="1.30" />
+          </div>
+
+          <div class="field" style="flex-direction:row; align-items:center; justify-content:space-between;">
+            <label for="scanLockA4" style="margin:0;">តម្រឹមខ្នាត A4 (1 : 1.414)</label>
+            <input type="checkbox" id="scanLockA4" />
+          </div>
+
+          <div class="btn-grid">
+            <button class="btn btn-primary" id="btnRunScan" disabled>⚡ ស្កេនឯកសារ</button>
+            <button class="btn" id="btnRotateScan" disabled>🔄 បង្វិល 90°</button>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:2px 0;" />
+
+          <div class="btn-grid">
+            <button class="btn btn-accent" id="btnDownloadScanPng" disabled>⬇️ ទាញយក PNG</button>
+            <button class="btn btn-accent" id="btnDownloadScanPdf" disabled>📑 ទាញយក A4 PDF</button>
+          </div>
+          <button class="btn" id="btnPrintScan" disabled>🖨️ ព្រីនឯកសារ (A4)</button>
+          <button class="btn" id="btnSendScanToPrint" disabled>➡️ បញ្ជូនទៅផ្ទាំងព្រីន 15×10cm</button>
+        </aside>
+
+        <div class="stage-grid">
+          <div class="canvas-box">
+            <h4>រូបភាពដើម (ទាញជ្រុងទាំង ៤)</h4>
+            <canvas id="scanSourceCanvas" class="preview"></canvas>
+          </div>
+          <div class="canvas-box">
+            <h4>លទ្ធផលស្កេន (Magic Pro)</h4>
+            <div class="loading-overlay" id="scanLoader">កំពុងដំណើរការស្កេន...</div>
+            <canvas id="scanResultCanvas" class="preview"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: ID PHOTO MAKER (100% PRESERVE FACE)
+         ========================================================= -->
+    <section id="tab-id" class="tab-panel">
+      <div class="workspace">
+        <aside class="controls-card">
+          <div class="upload-box" onclick="document.getElementById('idInput').click()">
+            <input type="file" id="idInput" accept="image/*" />
+            <strong>+ បញ្ចូលរូបថតមុខ</strong>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">គាំទ្រ JPG, PNG (រក្សាមុខដើម ១០០%)</div>
+          </div>
+
+          <div class="hint">
+            AI នឹងកាត់តែផ្ទៃខាងក្រោយចេញប៉ុណ្ណោះ <strong>មិនកែប្រែទម្រង់មុខឡើយ</strong> ដើម្បីប្រើសម្រាប់កាតសិស្ស អត្តសញ្ញាណប័ណ្ណ ឬលិខិតឆ្លងដែនបានត្រឹមត្រូវ។
+          </div>
+
+          <div class="btn-grid">
+            <button class="btn btn-primary" id="btnAiCutout" disabled>✂️ AI កាត់ផ្ទៃក្រោយ</button>
+            <button class="btn" id="btnToggleBgMode" disabled>🔄 បិទ/បើក កាត់ផ្ទៃ</button>
+          </div>
+
+          <div>
+            <div class="section-title">ទំហំរូបថតកាត (300 DPI)</div>
+            <select id="idSizeSelect" style="width:100%;">
+              <option value="3x4">3 × 4 cm (354 × 472 px)</option>
+              <option value="4x6">4 × 6 cm (472 × 709 px)</option>
+              <option value="3.5x4.5">3.5 × 4.5 cm - Visa/Passport (413 × 531 px)</option>
+              <option value="5x5">5 × 5 cm / 2×2 inch (591 × 591 px)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="section-title">ពណ៌ផ្ទៃខាងក្រោយ</div>
+            <div class="swatches" id="bgSwatches">
+              <div class="swatch active" data-color="#0066CC" style="background:#0066CC;" title="ខៀវស្តង់ដារ"></div>
+              <div class="swatch" data-color="#1D4ED8" style="background:#1D4ED8;" title="ខៀវចាស់"></div>
+              <div class="swatch" data-color="#3B82F6" style="background:#3B82F6;" title="ខៀវស្រាល"></div>
+              <div class="swatch" data-color="#FFFFFF" style="background:#FFFFFF;" title="ស"></div>
+              <div class="swatch" data-color="#DC2626" style="background:#DC2626;" title="ក្រហម"></div>
+              <input type="color" id="idCustomColor" value="#0066CC" title="ជ្រើសពណ៌ផ្សេង" style="width:36px; height:32px; border:none; background:none; cursor:pointer;" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>ពង្រីក / បង្រួម (Zoom) <span id="idZoomVal">100%</span></label>
+            <input type="range" id="idZoom" min="0.4" max="2.5" step="0.02" value="1" />
+          </div>
+
+          <div class="field">
+            <label>ពន្លឺ (Brightness) <span id="idBrightVal">100%</span></label>
+            <input type="range" id="idBright" min="70" max="140" step="1" value="100" />
+          </div>
+
+          <div class="field">
+            <label>កម្រិតច្បាស់ (Contrast) <span id="idContrastVal">100%</span></label>
+            <input type="range" id="idContrast" min="75" max="135" step="1" value="100" />
+          </div>
+
+          <div class="field">
+            <label>ភាពម៉ត់គែម AI (Edge Feather) <span id="idFeatherVal">1.5px</span></label>
+            <input type="range" id="idFeather" min="0" max="4" step="0.5" value="1.5" />
+          </div>
+
+          <div class="field" style="flex-direction:row; align-items:center; justify-content:space-between;">
+            <label for="idShowGuide" style="margin:0;">បង្ហាញបន្ទាត់តម្រង់មុខ (Guide)</label>
+            <input type="checkbox" id="idShowGuide" checked />
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:2px 0;" />
+
+          <button class="btn btn-primary" id="btnSendIdToPrint" disabled>➡️ បញ្ជូនទៅផ្ទាំងព្រីន 15×10cm</button>
+          <button class="btn btn-accent" id="btnDownloadIdPng" disabled>⬇️ ទាញយករូបកាត (300 DPI)</button>
+        </aside>
+
+        <div class="canvas-box" style="min-height:520px;">
+          <h4>ទិដ្ឋភាពរូបថតកាត (អូសលើរូបដើម្បីរំកិលទីតាំងមុខ)</h4>
+          <div class="loading-overlay" id="idLoader">កំពុងដំណើរការ AI កាត់ផ្ទៃខាងក្រោយ...</div>
+          <div class="id-stage-wrap">
+            <div class="id-canvas-holder">
+              <canvas id="idPreviewCanvas" class="preview" style="max-height:460px;"></canvas>
+            </div>
+            <div id="idMetaInfo" style="font-size:0.85rem; color:var(--muted);"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: 15cm x 10cm (4R) PHOTO PRINT LAYOUT (300 DPI)
+         ========================================================= -->
+    <section id="tab-print" class="tab-panel">
+      <div class="workspace">
+        <aside class="controls-card">
+          <div>
+            <div class="section-title">
+              <span>បញ្ជីរូបភាពសម្រាប់ព្រីន</span>
+              <button class="btn btn-sm" onclick="document.getElementById('printUploadInput').click()">+ បន្ថែមរូប</button>
+            </div>
+            <input type="file" id="printUploadInput" accept="image/*" multiple style="display:none;" />
+            <div class="tray-list" id="printTray">
+              <span style="font-size:0.8rem; color:var(--muted); align-self:center;">មិនទាន់មានរូបទេ (អាចបញ្ជូនពី Tab ២ ឬចុច + បន្ថែមរូប)</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>ទិសក្រដាស 15×10 cm (4R - 300 DPI)</label>
+            <select id="printOrientation">
+              <option value="landscape">ផ្ដេក (15 cm × 10 cm | 1772×1181 px)</option>
+              <option value="portrait">បញ្ឈរ (10 cm × 15 cm | 1181×1772 px)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="section-title">រៀបចំស្វ័យប្រវត្តិ (Auto Layout)</div>
+            <div class="btn-grid">
+              <button class="btn btn-sm" data-preset="3x4">3×4 cm (8 សន្លឹក)</button>
+              <button class="btn btn-sm" data-preset="4x6">4×6 cm (4 សន្លឹក)</button>
+              <button class="btn btn-sm" data-preset="3.5x4.5">3.5×4.5 cm (8 សន្លឹក)</button>
+              <button class="btn btn-sm" data-preset="5x5">5×5 cm (2 សន្លឹក)</button>
+              <button class="btn btn-sm" data-preset="full" style="grid-column:span 2;">ពេញក្រដាស 15×10 cm (1 សន្លឹក)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>គម្លាតរវាងរូបភាព <span id="printGapVal">2 mm</span></label>
+            <input type="range" id="printGap" min="0" max="6" step="0.5" value="2" />
+          </div>
+
+          <div class="field" style="flex-direction:row; align-items:center; justify-content:space-between;">
+            <label for="printCutLines" style="margin:0;">បន្ទាត់គំនូសសម្រាប់កាត់ (Cut Lines)</label>
+            <input type="checkbox" id="printCutLines" checked />
+          </div>
+
+          <div class="hint">
+            <strong>គន្លឹះ៖</strong> ជ្រើសរើសរូបក្នុងបញ្ជីខាងលើ រួចចុចលើប្រអប់ណាមួយលើផ្ទាំង 15×10cm ដើម្បីដាក់រូបខុសៗគ្នាក្នុងសន្លឹកតែមួយ!
+          </div>
+
+          <div class="btn-grid">
+            <button class="btn btn-primary" id="btnFillAllSlots">🪄 ដាក់រូបនេះគ្រប់ប្រអប់</button>
+            <button class="btn btn-danger" id="btnClearSlots">🗑️ សម្អាតផ្ទាំង</button>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:2px 0;" />
+
+          <div class="btn-grid">
+            <button class="btn btn-accent" id="btnDownloadSheetJpg">⬇️ ទាញយក JPG (300 DPI)</button>
+            <button class="btn btn-accent" id="btnDownloadSheetPdf">📑 ទាញយក PDF (15×10)</button>
+          </div>
+          <button class="btn btn-primary" id="btnPrintSheet">🖨️ ព្រីនផ្ទាល់ (15×10 cm)</button>
+        </aside>
+
+        <div class="canvas-box" style="min-height:520px;">
+          <h4>ផ្ទាំងក្រដាស 15cm × 10cm (គុណភាពព្រីន 300 DPI)</h4>
+          <canvas id="printSheetCanvas" class="preview" style="cursor:pointer;"></canvas>
+          <div id="printSheetMeta" style="font-size:0.84rem; color:var(--muted); margin-top:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: EXTENSIBLE MODULES (FUTURE FEATURES)
+         ========================================================= -->
+    <section id="tab-more" class="tab-panel">
+      <h2 style="margin-top:0;">មុខងារបន្ថែមសម្រាប់អភិវឌ្ឍន៍នៅពេលក្រោយ</h2>
+      <p style="color:var(--muted);">
+        រចនាសម្ព័ន្ធកូដរបស់វេបសាយនេះត្រូវបានបែងចែកជា Module ដាច់ដោយឡែក និងមានប្រព័ន្ធបញ្ជូនរូបភាពរួមគ្នា (<code>addPhotoToPrintTray</code>)។ ថ្ងៃក្រោយអ្នកអាចបន្ថែម Tab ថ្មីៗនៅទីនេះបានយ៉ាងងាយស្រួល៖
+      </p>
+      <div class="future-grid">
+        <div class="future-card">
+          <h3>🔤 AI អានអក្សរខ្មែរ (OCR)</h3>
+          <p>បំប្លែងរូបថតឯកសារដែលស្កេនរួច ទៅជាអក្សរខ្មែរ/អង់គ្លេសដែលអាច Copy ឬទាញយកជា Word បាន (ប្រើ Tesseract.js ឬ Gemini API)។</p>
+        </div>
+        <div class="future-card">
+          <h3>📑 ផ្គុំ និងបំបែកឯកសារ PDF</h3>
+          <p>បញ្ចូលឯកសារស្កេនច្រើនទំព័រ (Multi-page Scanner) រួចរៀបចំលំដាប់ទំព័រមុននឹង Export ជា PDF តែមួយ (ប្រើ pdf-lib)។</p>
+        </div>
+        <div class="future-card">
+          <h3>👔 បំពាក់អាវធំ/ឯកសណ្ឋាន PNG</h3>
+          <p>ដាក់ស្រទាប់អាវធំឬអាវសិស្សថ្លាពីលើរូបថតកាត ដោយរក្សាក្បាល និងមុខដើម ១០០%។</p>
+        </div>
+        <div class="future-card">
+          <h3>🪪 ព្រីនអត្តសញ្ញាណប័ណ្ណ មុខ-ក្រោយ</h3>
+          <p>ដាក់រូបផ្នែកខាងមុខ និងខាងក្រោយរបស់អត្តសញ្ញាណប័ណ្ណ ឬកាតវ៉ាក់សាំង លើក្រដាស A4 តែមួយសន្លឹកដោយស្វ័យប្រវត្តិ។</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden Print Container -->
+  <div id="printOnlyContainer">
+    <img id="printOnlyImg" alt="Print Output" />
+  </div>
+
+  <script>
+    /* =========================================================================
+       GLOBAL APP STATE & UTILITIES
+       ========================================================================= */
+    const DPI = 300;
+    const CM_TO_PX = DPI / 2.54; // ~118.110236 px per cm
+
+    function cmToPx(cm) {
+      return Math.round(cm * CM_TO_PX);
+    }
+
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    function switchToTab(tabId) {
+      const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (btn) btn.click();
+    }
+
+    function downloadCanvas(canvas, filename, mime = 'image/png', quality = 0.96) {
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL(mime, quality);
+      link.click();
+    }
+
+    function printDataUrl(dataUrl, pageSizeCss) {
+      const styleEl = document.getElementById('dynamicPrintStyle');
+      styleEl.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 0; } }`;
+      const img = document.getElementById('printOnlyImg');
+      img.onload = () => {
+        setTimeout(() => window.print(), 100);
+      };
+      img.src = '';
+      img.src = dataUrl;
+    }
+
+    /* OpenCV Status Initialization */
+    function markCvReady() {
+      window.cvReadyFlag = true;
+      const pill = document.getElementById('cvStatusPill');
+      pill.classList.add('ready');
+      pill.innerHTML = '<span class="dot"></span> <span>OpenCV: រួចរាល់</span>';
+    }
+    window.onCvReadyCallback = markCvReady;
+    const cvPoll = setInterval(() => {
+      if (window.cv && window.cv.Mat) {
+        clearInterval(cvPoll);
+        markCvReady();
+      } else if (window.cv && typeof window.cv.then === 'function') {
+        clearInterval(cvPoll);
+        window.cv.then(resolved => {
+          window.cv = resolved;
+          markCvReady();
+        });
+      }
+    }, 300);
+
+    /* =========================================================================
+       MODULE 1: MAGIC PRO DOCUMENT SCANNER
+       ========================================================================= */
+    const scanSourceCanvas = document.getElementById('scanSourceCanvas');
+    const scanResultCanvas = document.getElementById('scanResultCanvas');
+    const scanSrcCtx = scanSourceCanvas.getContext('2d');
+
+    const scanState = {
+      origCanvas: document.createElement('canvas'),
+      corners: [],
+      draggingIdx: -1,
+      mode: 'magic',
+      strength: 1.30,
+      hasScanned: false
+    };
+
+    document.getElementById('scanInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 2400;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (Math.max(w, h) > maxDim) {
+          const scale = maxDim / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        scanState.origCanvas.width = w;
+        scanState.origCanvas.height = h;
+        scanState.origCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+        scanState.corners = detectPaperCorners(scanState.origCanvas);
+        drawSourceWithCorners();
+
+        document.getElementById('btnRunScan').disabled = false;
+        runDocumentScan();
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+      e.target.value = '';
+    });
+
+    function orderCorners(pts) {
+      const sumSorted = [...pts].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+      const tl = sumSorted[0];
+      const br = sumSorted[3];
+      const rem = [sumSorted[1], sumSorted[2]].sort((a, b) => (a.y - a.x) - (b.y - b.x));
+      const tr = rem[0];
+      const bl = rem[1];
+      return [tl, tr, br, bl];
+    }
+
+    function detectPaperCorners(srcCanvas) {
+      const fallback = [
+        { x: 0.06, y: 0.06 },
+        { x: 0.94, y: 0.06 },
+        { x: 0.94, y: 0.94 },
+        { x: 0.06, y: 0.94 }
+      ];
+      if (!window.cvReadyFlag || !window.cv || !window.cv.Mat) return fallback;
+
+      const detW = 600;
+      const scale = Math.min(1, detW / srcCanvas.width);
+      const w = Math.round(srcCanvas.width * scale);
+      const h = Math.round(srcCanvas.height * scale);
+      const tmp = document.createElement('canvas');
+      tmp.width = w; tmp.height = h;
+      tmp.getContext('2d').drawImage(srcCanvas, 0, 0, w, h);
+
+      let src = null, gray = null, blur = null, edges = null, kernel = null, contours = null, hierarchy = null;
+      try {
+        src = cv.imread(tmp);
+        gray = new cv.Mat();
+        blur = new cv.Mat();
+        edges = new cv.Mat();
+        cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+        cv.GaussianBlur(gray, blur, new cv.Size(5, 5), 0);
+        cv.Canny(blur, edges, 50, 150);
+
+        kernel = cv.Mat.ones(3, 3, cv.CV_8U);
+        cv.dilate(edges, edges, kernel);
+
+        contours = new cv.MatVector();
+        hierarchy = new cv.Mat();
+        cv.findContours(edges, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+
+        let bestArea = (w * h) * 0.12;
+        let bestQuad = null;
+
+        for (let i = 0; i < contours.size(); i++) {
+          const cnt = contours.get(i);
+          const area = cv.contourArea(cnt);
+          if (area > bestArea) {
+            const peri = cv.arcLength(cnt, true);
+            const approx = new cv.Mat();
+            cv.approxPolyDP(cnt, approx, 0.025 * peri, true);
+            if (approx.rows === 4 && cv.isContourConvex(approx)) {
+              bestArea = area;
+              bestQuad = [];
+              for (let j = 0; j < 4; j++) {
+                bestQuad.push({
+                  x: approx.data32S[j * 2] / w,
+                  y: approx.data32S[j * 2 + 1] / h
+                });
+              }
+            }
+            approx.delete();
+          }
+          cnt.delete();
+        }
+        return bestQuad ? orderCorners(bestQuad) : fallback;
+      } catch (err) {
+        console.warn('Corner detection fallback:', err);
+        return fallback;
+      } finally {
+        if (src) src.delete();
+        if (gray) gray.delete();
+        if (blur) blur.delete();
+        if (edges) edges.delete();
+        if (kernel) kernel.delete();
+        if (contours) contours.delete();
+        if (hierarchy) hierarchy.delete();
+      }
+    }
+
+    function drawSourceWithCorners() {
+      const orig = scanState.origCanvas;
+      if (!orig.width) return;
+
+      const maxPreview = 720;
+      const scale = Math.min(1, maxPreview / Math.max(orig.width, orig.height));
+      const pw = Math.round(orig.width * scale);
+      const ph = Math.round(orig.height * scale);
+
+      scanSourceCanvas.width = pw;
+      scanSourceCanvas.height = ph;
+      scanSrcCtx.drawImage(orig, 0, 0, pw, ph);
+
+      const pts = scanState.corners.map(c => ({ x: c.x * pw, y: c.y * ph }));
+      if (pts.length !== 4) return;
+
+      scanSrcCtx.save();
+      scanSrcCtx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      scanSrcCtx.beginPath();
+      scanSrcCtx.rect(0, 0, pw, ph);
+      scanSrcCtx.moveTo(pts[0].x, pts[0].y);
+      scanSrcCtx.lineTo(pts[3].x, pts[3].y);
+      scanSrcCtx.lineTo(pts[2].x, pts[2].y);
+      scanSrcCtx.lineTo(pts[1].x, pts[1].y);
+      scanSrcCtx.closePath();
+      scanSrcCtx.fill('evenodd');
+
+      scanSrcCtx.strokeStyle = '#38bdf8';
+      scanSrcCtx.lineWidth = 3;
+      scanSrcCtx.beginPath();
+      scanSrcCtx.moveTo(pts[0].x, pts[0].y);
+      pts.slice(1).forEach(p => scanSrcCtx.lineTo(p.x, p.y));
+      scanSrcCtx.closePath();
+      scanSrcCtx.stroke();
+
+      pts.forEach((p, idx) => {
+        scanSrcCtx.beginPath();
+        scanSrcCtx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+        scanSrcCtx.fillStyle = idx === scanState.draggingIdx ? '#f59e0b' : '#2563eb';
+        scanSrcCtx.fill();
+        scanSrcCtx.lineWidth = 3;
+        scanSrcCtx.strokeStyle = '#ffffff';
+        scanSrcCtx.stroke();
+      });
+      scanSrcCtx.restore();
+    }
+
+    function getCanvasPointerPos(canvas, e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (canvas.width / rect.width),
+        y: (e.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    scanSourceCanvas.addEventListener('pointerdown', (e) => {
+      if (scanState.corners.length !== 4) return;
+      const pos = getCanvasPointerPos(scanSourceCanvas, e);
+      let minDist = 30;
+      let hit = -1;
+      scanState.corners.forEach((c, idx) => {
+        const cx = c.x * scanSourceCanvas.width;
+        const cy = c.y * scanSourceCanvas.height;
+        const d = Math.hypot(pos.x - cx, pos.y - cy);
+        if (d < minDist) { minDist = d; hit = idx; }
+      });
+      if (hit !== -1) {
+        scanState.draggingIdx = hit;
+        scanSourceCanvas.setPointerCapture(e.pointerId);
+        drawSourceWithCorners();
+      }
+    });
+
+    scanSourceCanvas.addEventListener('pointermove', (e) => {
+      if (scanState.draggingIdx === -1) return;
+      const pos = getCanvasPointerPos(scanSourceCanvas, e);
+      scanState.corners[scanState.draggingIdx] = {
+        x: Math.max(0, Math.min(1, pos.x / scanSourceCanvas.width)),
+        y: Math.max(0, Math.min(1, pos.y / scanSourceCanvas.height))
+      };
+      drawSourceWithCorners();
+    });
+
+    scanSourceCanvas.addEventListener('pointerup', () => {
+      if (scanState.draggingIdx !== -1) {
+        scanState.draggingIdx = -1;
+        drawSourceWithCorners();
+      }
+    });
+
+    document.querySelectorAll('#scanModeGroup .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#scanModeGroup .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        scanState.mode = btn.dataset.mode;
+        if (scanState.origCanvas.width) runDocumentScan();
+      });
+    });
+
+    document.getElementById('scanStrength').addEventListener('input', (e) => {
+      scanState.strength = parseFloat(e.target.value);
+      document.getElementById('scanStrengthVal').textContent = scanState.strength.toFixed(2);
+    });
+    document.getElementById('scanStrength').addEventListener('change', () => {
+      if (scanState.origCanvas.width) runDocumentScan();
+    });
+    document.getElementById('scanLockA4').addEventListener('change', () => {
+      if (scanState.origCanvas.width) runDocumentScan();
+    });
+    document.getElementById('btnRunScan').addEventListener('click', runDocumentScan);
+
+    function runDocumentScan() {
+      const orig = scanState.origCanvas;
+      if (!orig.width) return;
+
+      const loader = document.getElementById('scanLoader');
+      loader.classList.add('show');
+
+      setTimeout(() => {
+        try {
+          const pts = scanState.corners.map(c => ({ x: c.x * orig.width, y: c.y * orig.height }));
+          const wTop = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const wBot = Math.hypot(pts[2].x - pts[3].x, pts[2].y - pts[3].y);
+          const hLeft = Math.hypot(pts[3].x - pts[0].x, pts[3].y - pts[0].y);
+          const hRight = Math.hypot(pts[2].x - pts[1].x, pts[2].y - pts[1].y);
+
+          let outW = Math.max(200, Math.round(Math.max(wTop, wBot)));
+          let outH = Math.max(200, Math.round(Math.max(hLeft, hRight)));
+
+          if (document.getElementById('scanLockA4').checked) {
+            if (outH >= outW) {
+              outH = Math.round(outW * 1.4142);
+            } else {
+              outW = Math.round(outH * 1.4142);
+            }
+          }
+
+          if (window.cvReadyFlag && window.cv && window.cv.Mat) {
+            processScanWithOpenCV(orig, pts, outW, outH, scanState.mode, scanState.strength);
+          } else {
+            scanResultCanvas.width = outW;
+            scanResultCanvas.height = outH;
+            const ctx = scanResultCanvas.getContext('2d');
+            if (scanState.mode === 'magic') ctx.filter = 'contrast(1.35) brightness(1.1)';
+            else if (scanState.mode === 'gray') ctx.filter = 'grayscale(1) contrast(1.2)';
+            else if (scanState.mode === 'bw') ctx.filter = 'grayscale(1) contrast(2.2) brightness(1.1)';
+            ctx.drawImage(orig, 0, 0, outW, outH);
+            ctx.filter = 'none';
+          }
+
+          scanState.hasScanned = true;
+          ['btnRotateScan', 'btnDownloadScanPng', 'btnDownloadScanPdf', 'btnPrintScan', 'btnSendScanToPrint'].forEach(id => {
+            document.getElementById(id).disabled = false;
+          });
+        } finally {
+          loader.classList.remove('show');
+        }
+      }, 30);
+    }
+
+    function normalizeIlluminationChannel(chMat, outW, outH) {
+      const sw = Math.max(32, Math.round(outW / 4));
+      const sh = Math.max(32, Math.round(outH / 4));
+      const small = new cv.Mat();
+      const dilated = new cv.Mat();
+      const blurred = new cv.Mat();
+      const bg = new cv.Mat();
+      const kernel = cv.Mat.ones(7, 7, cv.CV_8U);
+      const norm = new cv.Mat();
+      try {
+        cv.resize(chMat, small, new cv.Size(sw, sh), 0, 0, cv.INTER_AREA);
+        cv.dilate(small, dilated, kernel);
+        cv.GaussianBlur(dilated, blurred, new cv.Size(15, 15), 0);
+        cv.resize(blurred, bg, new cv.Size(outW, outH), 0, 0, cv.INTER_LINEAR);
+        cv.divide(chMat, bg, norm, 255);
+        return norm;
+      } finally {
+        small.delete(); dilated.delete(); blurred.delete(); bg.delete(); kernel.delete();
+      }
+    }
+
+    function processScanWithOpenCV(origCanvas, pts, outW, outH, mode, strength) {
+      let src = null, srcTri = null, dstTri = null, M = null, warped = null;
+      let rgb = null, planes = null, outChannels = null, merged = null, finalMat = null;
+      try {
+        src = cv.imread(origCanvas);
+        srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+          pts[0].x, pts[0].y,
+          pts[1].x, pts[1].y,
+          pts[2].x, pts[2].y,
+          pts[3].x, pts[3].y
+        ]);
+        dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+          0, 0,
+          outW, 0,
+          outW, outH,
+          0, outH
+        ]);
+        M = cv.getPerspectiveTransform(srcTri, dstTri);
+        warped = new cv.Mat();
+        cv.warpPerspective(src, warped, M, new cv.Size(outW, outH), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+
+        if (mode === 'orig') {
+          cv.imshow(scanResultCanvas, warped);
+          return;
+        }
+
+        if (mode === 'magic') {
+          rgb = new cv.Mat();
+          cv.cvtColor(warped, rgb, cv.COLOR_RGBA2RGB);
+          planes = new cv.MatVector();
+          cv.split(rgb, planes);
+
+          outChannels = new cv.MatVector();
+          const n0 = normalizeIlluminationChannel(planes.get(0), outW, outH);
+          const n1 = normalizeIlluminationChannel(planes.get(1), outW, outH);
+          const n2 = normalizeIlluminationChannel(planes.get(2), outW, outH);
+          outChannels.push_back(n0);
+          outChannels.push_back(n1);
+          outChannels.push_back(n2);
+
+          merged = new cv.Mat();
+          cv.merge(outChannels, merged);
+
+          const beta = -(strength - 1) * 95;
+          const boosted = new cv.Mat();
+          merged.convertTo(boosted, -1, strength, beta);
+
+          const gauss = new cv.Mat();
+          cv.GaussianBlur(boosted, gauss, new cv.Size(0, 0), 1.2);
+          finalMat = new cv.Mat();
+          cv.addWeighted(boosted, 1.3, gauss, -0.3, 0, finalMat);
+
+          cv.imshow(scanResultCanvas, finalMat);
+
+          n0.delete(); n1.delete(); n2.delete();
+          boosted.delete(); gauss.delete();
+        } else if (mode === 'gray') {
+          const gray = new cv.Mat();
+          cv.cvtColor(warped, gray, cv.COLOR_RGBA2GRAY);
+          const norm = normalizeIlluminationChannel(gray, outW, outH);
+          finalMat = new cv.Mat();
+          norm.convertTo(finalMat, -1, strength, -(strength - 1) * 85);
+          cv.imshow(scanResultCanvas, finalMat);
+          gray.delete(); norm.delete();
+        } else if (mode === 'bw') {
+          const gray = new cv.Mat();
+          cv.cvtColor(warped, gray, cv.COLOR_RGBA2GRAY);
+          const norm = normalizeIlluminationChannel(gray, outW, outH);
+          finalMat = new cv.Mat();
+          const blockSize = Math.max(15, Math.round(Math.min(outW, outH) / 45) | 1);
+          cv.adaptiveThreshold(norm, finalMat, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, blockSize, 12);
+          cv.imshow(scanResultCanvas, finalMat);
+          gray.delete(); norm.delete();
+        }
+      } finally {
+        if (src) src.delete();
+        if (srcTri) srcTri.delete();
+        if (dstTri) dstTri.delete();
+        if (M) M.delete();
+        if (warped) warped.delete();
+        if (rgb) rgb.delete();
+        if (planes) planes.delete();
+        if (outChannels) outChannels.delete();
+        if (merged) merged.delete();
+        if (finalMat) finalMat.delete();
+      }
+    }
+
+    document.getElementById('btnRotateScan').addEventListener('click', () => {
+      if (!scanState.hasScanned) return;
+      const tmp = document.createElement('canvas');
+      tmp.width = scanResultCanvas.height;
+      tmp.height = scanResultCanvas.width;
+      const ctx = tmp.getContext('2d');
+      ctx.translate(tmp.width / 2, tmp.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(scanResultCanvas, -scanResultCanvas.width / 2, -scanResultCanvas.height / 2);
+      scanResultCanvas.width = tmp.width;
+      scanResultCanvas.height = tmp.height;
+      scanResultCanvas.getContext('2d').drawImage(tmp, 0, 0);
+    });
+
+    document.getElementById('btnDownloadScanPng').addEventListener('click', () => {
+      downloadCanvas(scanResultCanvas, 'scanned-magic-pro.png', 'image/png');
+    });
+
+    document.getElementById('btnDownloadScanPdf').addEventListener('click', () => {
+      const { jsPDF } = window.jspdf;
+      const isLandscape = scanResultCanvas.width > scanResultCanvas.height;
+      const doc = new jsPDF({
+        orientation: isLandscape ? 'landscape' : 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const ratio = Math.min(pageW / scanResultCanvas.width, pageH / scanResultCanvas.height);
+      const drawW = scanResultCanvas.width * ratio;
+      const drawH = scanResultCanvas.height * ratio;
+      const x = (pageW - drawW) / 2;
+      const y = (pageH - drawH) / 2;
+      doc.addImage(scanResultCanvas.toDataURL('image/jpeg', 0.94), 'JPEG', x, y, drawW, drawH);
+      doc.save('scanned-document-a4.pdf');
+    });
+
+    document.getElementById('btnPrintScan').addEventListener('click', () => {
+      const isLandscape = scanResultCanvas.width > scanResultCanvas.height;
+      printDataUrl(scanResultCanvas.toDataURL('image/png'), isLandscape ? 'A4 landscape' : 'A4 portrait');
+    });
+
+    document.getElementById('btnSendScanToPrint').addEventListener('click', () => {
+      addPhotoToPrintTray(scanResultCanvas.toDataURL('image/png'), 'Scanned');
+      switchToTab('tab-print');
+    });
+
+
+    /* =========================================================================
+       MODULE 2: ID PHOTO MAKER (100% PRESERVE FACE)
+       ========================================================================= */
+    const idPreviewCanvas = document.getElementById('idPreviewCanvas');
+
+    const ID_SIZES = {
+      '3x4': { wCm: 3, hCm: 4, label: '3 × 4 cm' },
+      '4x6': { wCm: 4, hCm: 6, label: '4 × 6 cm' },
+      '3.5x4.5': { wCm: 3.5, hCm: 4.5, label: '3.5 × 4.5 cm' },
+      '5x5': { wCm: 5, hCm: 5, label: '5 × 5 cm (2×2")' }
+    };
+
+    const idState = {
+      origImg: null,
+      maskCanvas: null,
+      useAiCutout: false,
+      bgColor: '#0066CC',
+      sizeKey: '3x4',
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      brightness: 100,
+      contrast: 100,
+      feather: 1.5,
+      showGuide: true,
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    let selfieSegInstance = null;
+    let segResolver = null;
+
+    async function getSegmentationMask(imgElement) {
+      const aiPill = document.getElementById('aiStatusPill');
+      if (!window.SelfieSegmentation) {
+        throw new Error('MediaPipe library could not be loaded.');
+      }
+      if (!selfieSegInstance) {
+        aiPill.innerHTML = '<span class="dot"></span> <span>AI កាត់ផ្ទៃ: កំពុងទាញយក Model...</span>';
+        selfieSegInstance = new SelfieSegmentation({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
+        selfieSegInstance.setOptions({ modelSelection: 0 });
+        selfieSegInstance.onResults((results) => {
+          const mCanvas = document.createElement('canvas');
+          const curImg = idState.origImg;
+          mCanvas.width = curImg ? curImg.naturalWidth : results.image.width;
+          mCanvas.height = curImg ? curImg.naturalHeight : results.image.height;
+          mCanvas.getContext('2d').drawImage(results.segmentationMask, 0, 0, mCanvas.width, mCanvas.height);
+          if (segResolver) {
+            segResolver(mCanvas);
+            segResolver = null;
+          }
+        });
+      }
+      return new Promise((resolve, reject) => {
+        segResolver = resolve;
+        selfieSegInstance.send({ image: imgElement }).catch(reject);
+      }).then(res => {
+        aiPill.classList.add('ready');
+        aiPill.innerHTML = '<span class="dot"></span> <span>AI កាត់ផ្ទៃ: រួចរាល់</span>';
+        return res;
+      });
+    }
+
+    document.getElementById('idInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        idState.origImg = img;
+        idState.maskCanvas = null;
+        idState.useAiCutout = false;
+        idState.panX = 0;
+        idState.panY = 0;
+
+        const spec = ID_SIZES[idState.sizeKey];
+        const targetW = cmToPx(spec.wCm), targetH = cmToPx(spec.hCm);
+        idState.zoom = Math.max(targetW / img.naturalWidth, targetH / img.naturalHeight);
+        document.getElementById('idZoom').min = (idState.zoom * 0.4).toFixed(2);
+        document.getElementById('idZoom').max = (idState.zoom * 3.0).toFixed(2);
+        document.getElementById('idZoom').step = (idState.zoom * 0.02).toFixed(3);
+        document.getElementById('idZoom').value = idState.zoom;
+        document.getElementById('idZoomVal').textContent = '100%';
+
+        ['btnAiCutout', 'btnToggleBgMode', 'btnSendIdToPrint', 'btnDownloadIdPng'].forEach(id => {
+          document.getElementById(id).disabled = false;
+        });
+
+        renderIdCanvas(false);
+        await runAiBackgroundRemoval();
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+      e.target.value = '';
+    });
+
+    async function runAiBackgroundRemoval() {
+      if (!idState.origImg) return;
+      const loader = document.getElementById('idLoader');
+      loader.classList.add('show');
+      try {
+        idState.maskCanvas = await getSegmentationMask(idState.origImg);
+        idState.useAiCutout = true;
+        renderIdCanvas(false);
+      } catch (err) {
+        console.error(err);
+        alert('មិនអាចដំណើរការ AI កាត់ផ្ទៃក្រោយបានទេ (សូមពិនិត្យការភ្ជាប់អ៊ីនធឺណិត)។ អ្នកនៅតែអាចតម្រង់ និងកាត់ទំហំរូបកាតបានធម្មតា។');
+      } finally {
+        loader.classList.remove('show');
+      }
+    }
+
+    document.getElementById('btnAiCutout').addEventListener('click', runAiBackgroundRemoval);
+    document.getElementById('btnToggleBgMode').addEventListener('click', () => {
+      if (!idState.maskCanvas) return;
+      idState.useAiCutout = !idState.useAiCutout;
+      renderIdCanvas(false);
+    });
+
+    function buildForegroundCutoutCanvas() {
+      const img = idState.origImg;
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+
+      if (idState.useAiCutout && idState.maskCanvas) {
+        if (idState.feather > 0) ctx.filter = `blur(${idState.feather}px)`;
+        ctx.drawImage(idState.maskCanvas, 0, 0, c.width, c.height);
+        ctx.filter = 'none';
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.drawImage(img, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+      } else {
+        ctx.drawImage(img, 0, 0);
+      }
+      return c;
+    }
+
+    function renderIdCanvas(forExport = false) {
+      const spec = ID_SIZES[idState.sizeKey];
+      const w = cmToPx(spec.wCm);
+      const h = cmToPx(spec.hCm);
+
+      const targetCanvas = forExport ? document.createElement('canvas') : idPreviewCanvas;
+      targetCanvas.width = w;
+      targetCanvas.height = h;
+      const ctx = targetCanvas.getContext('2d');
+
+      ctx.fillStyle = idState.bgColor;
+      ctx.fillRect(0, 0, w, h);
+
+      if (idState.origImg) {
+        const fg = buildForegroundCutoutCanvas();
+        const drawW = fg.width * idState.zoom;
+        const drawH = fg.height * idState.zoom;
+        const x = (w - drawW) / 2 + idState.panX;
+        const y = (h - drawH) / 2 + idState.panY;
+
+        ctx.save();
+        ctx.filter = `brightness(${idState.brightness}%) contrast(${idState.contrast}%)`;
+        ctx.drawImage(fg, x, y, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (!forExport) {
+        if (idState.showGuide) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.setLineDash([8, 6]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, h * 0.42);
+          ctx.lineTo(w, h * 0.42);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(w / 2, h * 0.40, w * 0.27, h * 0.26, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        document.getElementById('idMetaInfo').textContent =
+          `ខ្នាត: ${spec.label} | ${w} × ${h} px (300 DPI) | ${idState.useAiCutout ? 'AI កាត់ផ្ទៃរួចរាល់' : 'រូបភាពដើម'}`;
+      }
+
+      return targetCanvas;
+    }
+
+    document.querySelectorAll('#bgSwatches .swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('#bgSwatches .swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active');
+        idState.bgColor = sw.dataset.color;
+        document.getElementById('idCustomColor').value = idState.bgColor;
+        renderIdCanvas(false);
+      });
+    });
+    document.getElementById('idCustomColor').addEventListener('input', (e) => {
+      document.querySelectorAll('#bgSwatches .swatch').forEach(s => s.classList.remove('active'));
+      idState.bgColor = e.target.value;
+      renderIdCanvas(false);
+    });
+    document.getElementById('idSizeSelect').addEventListener('change', (e) => {
+      idState.sizeKey = e.target.value;
+      renderIdCanvas(false);
+    });
+    document.getElementById('idZoom').addEventListener('input', (e) => {
+      const base = parseFloat(e.target.min) / 0.4;
+      idState.zoom = parseFloat(e.target.value);
+      document.getElementById('idZoomVal').textContent = Math.round((idState.zoom / base) * 100) + '%';
+      renderIdCanvas(false);
+    });
+    document.getElementById('idBright').addEventListener('input', (e) => {
+      idState.brightness = parseInt(e.target.value, 10);
+      document.getElementById('idBrightVal').textContent = idState.brightness + '%';
+      renderIdCanvas(false);
+    });
+    document.getElementById('idContrast').addEventListener('input', (e) => {
+      idState.contrast = parseInt(e.target.value, 10);
+      document.getElementById('idContrastVal').textContent = idState.contrast + '%';
+      renderIdCanvas(false);
+    });
+    document.getElementById('idFeather').addEventListener('input', (e) => {
+      idState.feather = parseFloat(e.target.value);
+      document.getElementById('idFeatherVal').textContent = idState.feather + 'px';
+      renderIdCanvas(false);
+    });
+    document.getElementById('idShowGuide').addEventListener('change', (e) => {
+      idState.showGuide = e.target.checked;
+      renderIdCanvas(false);
+    });
+
+    idPreviewCanvas.addEventListener('pointerdown', (e) => {
+      if (!idState.origImg) return;
+      idState.dragging = true;
+      idState.lastX = e.clientX;
+      idState.lastY = e.clientY;
+      idPreviewCanvas.setPointerCapture(e.pointerId);
+    });
+    idPreviewCanvas.addEventListener('pointermove', (e) => {
+      if (!idState.dragging) return;
+      const rect = idPreviewCanvas.getBoundingClientRect();
+      const scale = idPreviewCanvas.width / rect.width;
+      idState.panX += (e.clientX - idState.lastX) * scale;
+      idState.panY += (e.clientY - idState.lastY) * scale;
+      idState.lastX = e.clientX;
+      idState.lastY = e.clientY;
+      renderIdCanvas(false);
+    });
+    idPreviewCanvas.addEventListener('pointerup', () => { idState.dragging = false; });
+
+    document.getElementById('btnDownloadIdPng').addEventListener('click', () => {
+      const exported = renderIdCanvas(true);
+      downloadCanvas(exported, `id-photo-${idState.sizeKey}-300dpi.png`, 'image/png');
+    });
+
+    document.getElementById('btnSendIdToPrint').addEventListener('click', () => {
+      const exported = renderIdCanvas(true);
+      addPhotoToPrintTray(exported.toDataURL('image/png'), idState.sizeKey);
+      applyPrintPreset(idState.sizeKey);
+      switchToTab('tab-print');
+    });
+
+
+    /* =========================================================================
+       MODULE 3: 15cm x 10cm (4R) PHOTO PRINT LAYOUT (300 DPI)
+       ========================================================================= */
+    const printSheetCanvas = document.getElementById('printSheetCanvas');
+
+    const printState = {
+      tray: [],
+      selectedTrayId: null,
+      orientation: 'landscape',
+      preset: '3x4',
+      gapMm: 2,
+      cutLines: true,
+      slots: []
+    };
+
+    function addPhotoToPrintTray(dataUrl, tag = 'Photo') {
+      const img = new Image();
+      img.onload = () => {
+        const id = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        printState.tray.push({ id, img, dataUrl, tag });
+        printState.selectedTrayId = id;
+        renderTrayUI();
+        if (printState.slots.every(s => !s.trayId)) {
+          fillAllSlotsWithSelected();
+        } else {
+          renderPrintSheet();
+        }
+      };
+      img.src = dataUrl;
+    }
+
+    document.getElementById('printUploadInput').addEventListener('change', (e) => {
+      Array.from(e.target.files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => addPhotoToPrintTray(reader.result, 'Upload');
+        reader.readAsDataURL(file);
+      });
+      e.target.value = '';
+    });
+
+    function renderTrayUI() {
+      const trayEl = document.getElementById('printTray');
+      if (printState.tray.length === 0) {
+        trayEl.innerHTML = '<span style="font-size:0.8rem; color:var(--muted); align-self:center;">មិនទាន់មានរូបទេ (អាចបញ្ជូនពី Tab ២ ឬចុច + បន្ថែមរូប)</span>';
+        return;
+      }
+      trayEl.innerHTML = '';
+      printState.tray.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'tray-item' + (item.id === printState.selectedTrayId ? ' active' : '');
+        div.title = item.tag;
+        const im = document.createElement('img');
+        im.src = item.dataUrl;
+        div.appendChild(im);
+        div.addEventListener('click', () => {
+          printState.selectedTrayId = item.id;
+          renderTrayUI();
+        });
+        trayEl.appendChild(div);
+      });
+    }
+
+    function applyPrintPreset(preset) {
+      printState.preset = preset;
+      const isLand = printState.orientation === 'landscape';
+      const sheetWcm = isLand ? 15 : 10;
+      const sheetHcm = isLand ? 10 : 15;
+      const gapCm = printState.gapMm / 10;
+
+      let cols = 1, rows = 1, photoWcm = 3, photoHcm = 4, rotate90 = false;
+
+      if (preset === 'full') {
+        cols = 1; rows = 1;
+        photoWcm = sheetWcm - gapCm * 2;
+        photoHcm = sheetHcm - gapCm * 2;
+      } else if (preset === '3x4') {
+        if (isLand) { cols = 4; rows = 2; photoWcm = 3; photoHcm = 4; }
+        else        { cols = 2; rows = 3; photoWcm = 3; photoHcm = 4; }
+      } else if (preset === '4x6') {
+        if (isLand) { cols = 2; rows = 2; photoWcm = 6; photoHcm = 4; rotate90 = true; }
+        else        { cols = 2; rows = 2; photoWcm = 4; photoHcm = 6; rotate90 = false; }
+      } else if (preset === '3.5x4.5') {
+        if (isLand) { cols = 4; rows = 2; photoWcm = 3.5; photoHcm = 4.5; }
+        else        { cols = 2; rows = 3; photoWcm = 3.5; photoHcm = 4.5; }
+      } else if (preset === '5x5') {
+        if (isLand) { cols = 2; rows = 1; photoWcm = 5; photoHcm = 5; }
+        else        { cols = 1; rows = 2; photoWcm = 5; photoHcm = 5; }
+      }
+
+      const totalGridW = cols * photoWcm + (cols - 1) * gapCm;
+      const totalGridH = rows * photoHcm + (rows - 1) * gapCm;
+      const safetyScale = Math.min(1, (sheetWcm - 0.1) / totalGridW, (sheetHcm - 0.1) / totalGridH);
+      photoWcm *= safetyScale;
+      photoHcm *= safetyScale;
+
+      const finalGridW = cols * photoWcm + (cols - 1) * gapCm;
+      const finalGridH = rows * photoHcm + (rows - 1) * gapCm;
+      const startXcm = (sheetWcm - finalGridW) / 2;
+      const startYcm = (sheetHcm - finalGridH) / 2;
+
+      const prevAssignments = printState.slots.map(s => s.trayId);
+      printState.slots = [];
+
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = cmToPx(startXcm + c * (photoWcm + gapCm));
+          const y = cmToPx(startYcm + r * (photoHcm + gapCm));
+          const w = cmToPx(photoWcm);
+          const h = cmToPx(photoHcm);
+          printState.slots.push({
+            x, y, w, h, rotate90,
+            trayId: prevAssignments[idx] || printState.selectedTrayId || null
+          });
+          idx++;
+        }
+      }
+      renderPrintSheet();
+    }
+
+    function fillAllSlotsWithSelected() {
+      if (!printState.selectedTrayId) return;
+      printState.slots.forEach(s => { s.trayId = printState.selectedTrayId; });
+      renderPrintSheet();
+    }
+
+    function drawImageCover(ctx, img, x, y, w, h, rotate90) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+
+      if (rotate90) {
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.rotate(Math.PI / 2);
+        const scale = Math.max(h / img.naturalWidth, w / img.naturalHeight);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    function renderPrintSheet(forExport = false) {
+      const isLand = printState.orientation === 'landscape';
+      const sheetW = cmToPx(isLand ? 15 : 10);
+      const sheetH = cmToPx(isLand ? 10 : 15);
+
+      const canvas = forExport ? document.createElement('canvas') : printSheetCanvas;
+      canvas.width = sheetW;
+      canvas.height = sheetH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, sheetW, sheetH);
+
+      printState.slots.forEach((slot, i) => {
+        const item = printState.tray.find(t => t.id === slot.trayId);
+        if (item) {
+          drawImageCover(ctx, item.img, slot.x, slot.y, slot.w, slot.h, slot.rotate90);
+        } else if (!forExport) {
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`+${i + 1}`, slot.x + slot.w / 2, slot.y + slot.h / 2);
+        }
+
+        if (printState.cutLines) {
+          ctx.save();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 8]);
+          ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+          ctx.restore();
+        }
+      });
+
+      if (!forExport) {
+        document.getElementById('printSheetMeta').textContent =
+          `ទំហំក្រដាស: ${isLand ? '15 × 10 cm' : '10 × 15 cm'} | ${sheetW} × ${sheetH} px @ 300 DPI | ចំនួនប្រអប់: ${printState.slots.length}`;
+      }
+      return canvas;
+    }
+
+    printSheetCanvas.addEventListener('click', (e) => {
+      if (!printState.selectedTrayId) return;
+      const pos = getCanvasPointerPos(printSheetCanvas, e);
+      const hit = printState.slots.find(s =>
+        pos.x >= s.x && pos.x <= s.x + s.w && pos.y >= s.y && pos.y <= s.y + s.h
+      );
+      if (hit) {
+        hit.trayId = printState.selectedTrayId;
+        renderPrintSheet();
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => applyPrintPreset(btn.dataset.preset));
+    });
+    document.getElementById('printOrientation').addEventListener('change', (e) => {
+      printState.orientation = e.target.value;
+      applyPrintPreset(printState.preset);
+    });
+    document.getElementById('printGap').addEventListener('input', (e) => {
+      printState.gapMm = parseFloat(e.target.value);
+      document.getElementById('printGapVal').textContent = printState.gapMm + ' mm';
+      applyPrintPreset(printState.preset);
+    });
+    document.getElementById('printCutLines').addEventListener('change', (e) => {
+      printState.cutLines = e.target.checked;
+      renderPrintSheet();
+    });
+
+    document.getElementById('btnFillAllSlots').addEventListener('click', fillAllSlotsWithSelected);
+    document.getElementById('btnClearSlots').addEventListener('click', () => {
+      printState.slots.forEach(s => { s.trayId = null; });
+      renderPrintSheet();
+    });
+
+    document.getElementById('btnDownloadSheetJpg').addEventListener('click', () => {
+      const exported = renderPrintSheet(true);
+      downloadCanvas(exported, 'photo-sheet-15x10cm-300dpi.jpg', 'image/jpeg', 0.96);
+    });
+
+    document.getElementById('btnDownloadSheetPdf').addEventListener('click', () => {
+      const { jsPDF } = window.jspdf;
+      const isLand = printState.orientation === 'landscape';
+      const doc = new jsPDF({
+        orientation: isLand ? 'landscape' : 'portrait',
+        unit: 'mm',
+        format: [150, 100]
+      });
+      const exported = renderPrintSheet(true);
+      doc.addImage(exported.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, isLand ? 150 : 100, isLand ? 100 : 150);
+      doc.save('photo-sheet-15x10cm.pdf');
+    });
+
+    document.getElementById('btnPrintSheet').addEventListener('click', () => {
+      const isLand = printState.orientation === 'landscape';
+      const exported = renderPrintSheet(true);
+      printDataUrl(exported.toDataURL('image/png'), isLand ? '150mm 100mm' : '100mm 150mm');
+    });
+
+    applyPrintPreset('3x4');
+    renderIdCanvas(false);
+  </script>
+</body>
+</html>
