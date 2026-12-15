@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <link rel="stylesheet" href="./style.css?v=5" />
   <style>
     .upload-box { position: relative; display: block; overflow: hidden; }
     .upload-box input[type="file"] {
@@ -31,17 +31,20 @@
       }
     };
   </script>
-  <script async src="https://docs.opencv.org/4.8.0/opencv.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-  <script defer src="./js/app.js?v=4"></script>
-  <script defer src="./js/scanner.js?v=4"></script>
-  <script defer src="./js/id-photo.js?v=4"></script>
-  <script defer src="./js/print-sheet.js?v=4"></script>
-  <script defer src="./js/extra-tools.js?v=4"></script>
+  <!-- ALL External Libraries are ASYNC so they NEVER block local JS! -->
+  <script async src="https://docs.opencv.org/4.8.0/opencv.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- Local Modules load & execute IMMEDIATELY -->
+  <script defer src="./js/app.js?v=5"></script>
+  <script defer src="./js/scanner.js?v=5"></script>
+  <script defer src="./js/id-photo.js?v=5"></script>
+  <script defer src="./js/print-sheet.js?v=5"></script>
+  <script defer src="./js/extra-tools.js?v=5"></script>
 </head>
 <body>
 
@@ -361,10 +364,4 @@
           </div>
           <button class="btn btn-primary" id="btnPrintIdCardA4">🖨️ ព្រីនក្រដាស A4</button>
         </aside>
-        <div class="canvas-box stage-tall"><h4>ទិដ្ឋភាពក្រដាស A4 (210 × 297 mm)</h4><canvas id="idCardA4Canvas" class="preview"></canvas></div>
-      </div>
-    </section>
-
-    <!-- TAB 5: KHMER OCR -->
-    <section id="tab-ocr" class="tab-panel">
-                
+        <div class="canvas-box stage-tall"><h4>ទិដ្ឋភាពក្រដាស A4 (210 × 297 mm)</h4><canvas id="i
