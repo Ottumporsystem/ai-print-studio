@@ -2,7 +2,69 @@ const DPI = 300;
 const CM_TO_PX = DPI / 2.54;
 function cmToPx(cm) { return Math.round(cm * CM_TO_PX); }
 
-// PWA Service Worker & Install Prompt
+/* Language Switcher (Lang = 'km' | 'en') */
+let currentLang = localStorage.getItem('app_lang') || 'km';
+const I18N = {
+  km: {
+    appTitle: 'ស្ទូឌីយោព្រីន និងកែរូបថតឆ្លាតវៃ',
+    installBtn: '📲 ដំឡើងកម្មវិធី (Install)',
+    tabScan: '១. ស្កេន Magic Pro',
+    tabId: '២. កាត់តរូបកាត & អាវធំ Pro',
+    tabPrint: '៣. ផ្ទាំងព្រីន 15×10 cm',
+    tabIdCard: '៤. ព្រីនអត្តសញ្ញាណប័ណ្ណ A4',
+    tabOcr: '៥. OCR អានអក្សរខ្មែរ',
+    tabPdf: '៦. ផ្គុំ & បំបែក PDF',
+    scanUpload: '+ បញ្ចូលរូបថតឯកសារ',
+    scanFilterTitle: 'តម្រងស្កេន (ScanFilter)',
+    aspectLockLabel: 'ខ្នាតក្រដាស (AspectLock)'
+  },
+  en: {
+    appTitle: 'Smart AI Print & Photo Studio',
+    installBtn: '📲 Install App',
+    tabScan: '1. Magic Pro Scanner',
+    tabId: '2. ID Photo & Suits Pro',
+    tabPrint: '3. 15×10 cm Print Sheet',
+    tabIdCard: '4. ID Card A4 Print',
+    tabOcr: '5. Khmer/Eng OCR',
+    tabPdf: '6. Merge & Split PDF',
+    scanUpload: '+ Upload Document Photo',
+    scanFilterTitle: 'Scan Filter Mode',
+    aspectLockLabel: 'Aspect Ratio Lock'
+  }
+};
+
+function applyLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('app_lang', lang);
+  const dict = I18N[lang] || I18N.km;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key]) el.textContent = dict[key];
+  });
+}
+
+document.getElementById('btnLangToggle').addEventListener('click', () => {
+  applyLanguage(currentLang === 'km' ? 'en' : 'km');
+});
+applyLanguage(currentLang);
+
+/* Shared DocumentItem Store */
+window.DocumentStore = [];
+function createDocumentItem({ name, dataUrl, width, height, source = 'scanner' }) {
+  const item = {
+    id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    name: name || `Scan_${window.DocumentStore.length + 1}`,
+    dataUrl,
+    width,
+    height,
+    source,
+    createdAt: Date.now()
+  };
+  window.DocumentStore.push(item);
+  return item;
+}
+
+/* PWA Service Worker & Install Prompt */
 let deferredInstallPrompt = null;
 const btnInstallApp = document.getElementById('btnInstallApp');
 
@@ -14,13 +76,13 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   btnInstallApp.classList.add('pulse');
-  btnInstallApp.textContent = '📲 ដំឡើង App ឥឡូវនេះ!';
+  btnInstallApp.textContent = currentLang === 'en' ? '📲 Install App Now!' : '📲 ដំឡើង App ឥឡូវនេះ!';
 });
 
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   btnInstallApp.classList.remove('pulse');
-  btnInstallApp.textContent = '✅ បានដំឡើងរួចហើយ';
+  btnInstallApp.textContent = currentLang === 'en' ? '✅ Installed' : '✅ បានដំឡើងរួចហើយ';
 });
 
 btnInstallApp.addEventListener('click', async () => {
@@ -47,7 +109,7 @@ document.getElementById('btnCloseInstallModal').addEventListener('click', () => 
   document.getElementById('installModal').classList.remove('show');
 });
 
-// Tabs
+/* Tabs */
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -93,7 +155,6 @@ function getCanvasPointerPos(canvas, e) {
   };
 }
 
-// OpenCV Status Check
 function markCvReady() {
   window.cvReadyFlag = true;
   const pill = document.getElementById('cvStatusPill');
