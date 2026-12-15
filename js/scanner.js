@@ -80,7 +80,7 @@ function sampleDewarpGrid(grid, outW, outH) {
   return { mapX, mapY };
 }
 
-// Upload Image (ObjectURL + FileReader fallback)
+// Upload Image
 document.getElementById('scanInput').addEventListener('change', (e) => {
   const input = e.target, file = input.files && input.files[0];
   if (!file) return;
@@ -256,9 +256,7 @@ function detectPaperCorners(srcCanvas) {
     if (!cands.length) return fb;
     cands.sort((a, b) => b.score - a.score); return cands[0].quad;
   } catch { return fb; }
-  finally {
-    [src, gray, sm, smooth, o1, o2, ed, morph, k9, k5].forEach(m => m && m.delete());
-  }
+  finally { [src, gray, sm, smooth, o1, o2, ed, morph, k9, k5].forEach(m => m && m.delete()); }
 }
 
 function drawSourceWithMesh() {
@@ -350,4 +348,4 @@ document.getElementById('scanSharp').addEventListener('input', (e) => { scanStat
 ['scanWhiten', 'scanBright', 'scanSharp'].forEach(id => document.getElementById(id).addEventListener('change', () => { if (scanState.origCanvas.width) runDocumentScan(); }));
 document.getElementById('scanShowGrid').addEventListener('change', (e) => { scanState.showGrid = e.target.checked; drawSourceWithMesh(); });
 document.getElementById('btnResetCurve').addEventListener('click', () => { resetMidsToStraight(); drawSourceWithMesh(); runDocumentScan(); });
-document.getElementById('btnAutoDetect').addEventListener('click', () => { scanState.mesh.corners = detectPaperCorners(scanState.origCanvas); resetMidsToStraight(); dr
+document.getElementById('btnAutoDetect').addEventListener('click', () => { scanState.mesh.corners = detectPaperCorners(scanState.origCanvas); resetMidsToStraight(); drawSourceWithMesh(); runDocumentScan(); }
