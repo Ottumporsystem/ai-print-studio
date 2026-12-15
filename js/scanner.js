@@ -1,6 +1,13 @@
 const scanSourceCanvas = document.getElementById('scanSourceCanvas');
 const scanResultCanvas = document.getElementById('scanResultCanvas');
 const scanSrcCtx = scanSourceCanvas.getContext('2d');
+const scanStatusMsg = document.getElementById('scanStatusMsg');
+
+function setScanStatus(msg, isError = false) {
+  if (!scanStatusMsg) return;
+  scanStatusMsg.style.color = isError ? 'var(--danger)' : 'var(--primary)';
+  scanStatusMsg.textContent = msg;
+}
 
 const ASPECT_RATIOS = {
   auto: null,
@@ -128,70 +135,84 @@ function sampleDewarpGrid(grid, outW, outH) {
 }
 
 /* ============================================================================
-   UPLOAD & SAFE IMAGE LOADING
+   SAFE FILE UPLOAD (FileReader + Error Reporting + Auto Scroll)
    ============================================================================ */
 document.getElementById('scanInput').addEventListener('change', (e) => {
   const input = e.target;
   const file = input.files && input.files[0];
   if (!file) return;
 
-  const url = URL.createObjectURL(file);
-  const img = new Image();
+  setScanStatus(`កំពុងអានរូបភាព (${file.name})...`);
+  const reader = new FileReader();
 
-  img.onload = () => {
-    try {
-      const maxDim = 2200;
-      let w = img.naturalWidth, h = img.naturalHeight;
-      if (Math.max(w, h) > maxDim) {
-        const s = maxDim / Math.max(w, h);
-        w = Math.round(w * s); h = Math.round(h * s);
-      }
-      scanState.origCanvas.width = w;
-      scanState.origCanvas.height = h;
-      scanState.origCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 2000;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (Math.max(w, h) > maxDim) {
+          const s = maxDim / Math.max(w, h);
+          w = Math.round(w * s); h = Math.round(h * s);
+        }
+        scanState.origCanvas.width = w;
+        scanState.origCanvas.height = h;
+        scanState.origCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
 
-      // Show immediately with safe default box first
-      scanState.mesh.corners = [
-        { x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 },
-        { x: 0.95, y: 0.95 }, { x: 0.05, y: 0.95 }
-      ];
-      resetMidsToStraight();
-      drawSourceWithMesh();
-
-      ['btnRunScan', 'btnAutoDetect', 'btnResetCurve'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.disabled = false;
-      });
-
-      // Scroll smoothly to work canvas on mobile
-      if (window.innerWidth <= 960) {
-        scanSourceCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-
-      // Run smart edge detection + scan
-      setTimeout(() => {
-        scanState.mesh.corners = detectPaperCorners(scanState.origCanvas);
+        scanState.mesh.corners = [
+          { x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 },
+          { x: 0.95, y: 0.95 }, { x: 0.05, y: 0.95 }
+        ];
         resetMidsToStraight();
         drawSourceWithMesh();
-        runDocumentScan();
-      }, 40);
-    } finally {
-      URL.revokeObjectURL(url);
+
+        // Immediately mirror onto result canvas so user sees output right away
+        scanResultCanvas.width = w;
+        scanResultCanvas.height = h;
+        scanResultCanvas.getContext('2d').drawImage(scanState.origCanvas, 0, 0);
+
+        ['btnRunScan', 'btnAutoDetect', 'btnResetCurve', 'btnRotateScan', 'btnAddScanPage',
+         'btnDownloadScanPng', 'btnDownloadScanPdf', 'btnPrintScan', 'btnSendScanToPrint', 'btnSendScanToOcr'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = false;
+        });
+
+        setScanStatus(`✅ បានផ្ទុករូប (${w}×${h} px) កំពុងចាប់គែម...`);
+        scanSourceCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        setTimeout(() => {
+          try {
+            scanState.mesh.corners = detectPaperCorners(scanState.origCanvas);
+            resetMidsToStraight();
+            drawSourceWithMesh();
+          } catch (detErr) {
+            console.warn('Detect error:', detErr);
+          }
+          runDocumentScan();
+        }, 60);
+      } catch (err) {
+        setScanStatus('❌ បញ្ហាដំណើរការរូបភាព: ' + err.message, true);
+      } finally {
+        input.value = '';
+      }
+    };
+    img.onerror = () => {
       input.value = '';
-    }
+      setScanStatus('❌ មិនអាចបើកឯកសាររូបភាពនេះបានទេ (សូមប្រើ JPG/PNG)។', true);
+    };
+    img.src = reader.result;
   };
 
-  img.onerror = () => {
-    URL.revokeObjectURL(url);
+  reader.onerror = () => {
     input.value = '';
-    alert('មិនអាចបើករូបភាពនេះបានទេ! សូមប្រើរូបភាពប្រភេទ JPG ឬ PNG។');
+    setScanStatus('❌ មិនអាចអាន File ពីឧបករណ៍បានទេ។', true);
   };
 
-  img.src = url;
+  reader.readAsDataURL(file);
 });
 
 /* ============================================================================
-   SMART PAPER CORNER DETECTION (SAFE PADDED CANVAS + OTSU + MULTI-CANNY)
+   SMART PAPER CORNER DETECTION
    ============================================================================ */
 function orderCorners(pts) {
   const sum = [...pts].sort((a, b) => (a.x + a.y) - (b.x + b.y));
@@ -326,11 +347,10 @@ function detectPaperCorners(srcCanvas) {
   const fallback = [{ x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 }, { x: 0.95, y: 0.95 }, { x: 0.05, y: 0.95 }];
   if (!window.cvReadyFlag || !window.cv || !window.cv.Mat) return fallback;
 
-  const scale = Math.min(1, 420 / Math.max(srcCanvas.width, srcCanvas.height));
+  const scale = Math.min(1, 400 / Math.max(srcCanvas.width, srcCanvas.height));
   const w = Math.round(srcCanvas.width * scale), h = Math.round(srcCanvas.height * scale);
   const pad = 4, pw = w + pad * 2, ph = h + pad * 2;
 
-  // Draw onto padded canvas (black 4px border safely closes edges without cv.copyMakeBorder)
   const tmp = document.createElement('canvas');
   tmp.width = pw; tmp.height = ph;
   const tCtx = tmp.getContext('2d');
@@ -338,7 +358,6 @@ function detectPaperCorners(srcCanvas) {
   tCtx.fillRect(0, 0, pw, ph);
   tCtx.drawImage(srcCanvas, pad, pad, w, h);
 
-  // Build Paper-Score array: bright AND low-saturation (white paper vs wooden/colored desk)
   const imgData = tCtx.getImageData(0, 0, pw, ph).data;
   const paperScore = new Uint8Array(pw * ph);
   for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
@@ -359,7 +378,6 @@ function detectPaperCorners(srcCanvas) {
     smooth = new cv.Mat();
     morph = new cv.Mat();
 
-    // Strategy 1: Paper-Score Otsu
     scoreMat = cv.matFromArray(ph, pw, cv.CV_8UC1, paperScore);
     cv.GaussianBlur(scoreMat, smooth, new cv.Size(7, 7), 0);
     otsu1 = new cv.Mat();
@@ -369,7 +387,6 @@ function detectPaperCorners(srcCanvas) {
     const c1 = collectBestQuadFromBinary(otsu1, w, h, pad, 1.15);
     if (c1) candidates.push(c1);
 
-    // Strategy 2: Grayscale Otsu
     src = cv.imread(tmp);
     gray = new cv.Mat();
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
@@ -381,7 +398,6 @@ function detectPaperCorners(srcCanvas) {
     const c2 = collectBestQuadFromBinary(otsu2, w, h, pad, 1.05);
     if (c2) candidates.push(c2);
 
-    // Strategy 3: Multi-Threshold Canny
     edges = new cv.Mat();
     for (const [t1, t2] of [[30, 95], [55, 160]]) {
       cv.Canny(smooth, edges, t1, t2);
@@ -491,13 +507,4 @@ function drawSourceWithMesh() {
 
     const cropHalf = (r / scale) / zoom;
     scanSrcCtx.save();
-    scanSrcCtx.beginPath(); scanSrcCtx.arc(lx, ly, r, 0, Math.PI * 2);
-    scanSrcCtx.fillStyle = '#0f172a'; scanSrcCtx.fill(); scanSrcCtx.clip();
-    scanSrcCtx.drawImage(orig, cNorm.x * orig.width - cropHalf, cNorm.y * orig.height - cropHalf, cropHalf * 2, cropHalf * 2, lx - r, ly - r, r * 2, r * 2);
-    scanSrcCtx.strokeStyle = '#38bdf8'; scanSrcCtx.lineWidth = 2;
-    scanSrcCtx.beginPath(); scanSrcCtx.moveTo(lx - 18, ly); scanSrcCtx.lineTo(lx + 18, ly);
-    scanSrcCtx.moveTo(lx, ly - 18); scanSrcCtx.lineTo(lx, ly + 18); scanSrcCtx.stroke();
-    scanSrcCtx.restore();
-
-    scanSrcCtx.beginPath(); scanSrcCtx.arc(lx, ly, r, 0, Math.PI * 2);
-    scanSrcCtx.lineWidth
+    s
