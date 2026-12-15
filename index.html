@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=3" />
 
   <script>
     window.cvReadyFlag = false;
@@ -30,11 +30,11 @@
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-  <script defer src="./js/app.js"></script>
-  <script defer src="./js/scanner.js"></script>
-  <script defer src="./js/id-photo.js"></script>
-  <script defer src="./js/print-sheet.js"></script>
-  <script defer src="./js/extra-tools.js"></script>
+  <script defer src="./js/app.js?v=3"></script>
+  <script defer src="./js/scanner.js?v=3"></script>
+  <script defer src="./js/id-photo.js?v=3"></script>
+  <script defer src="./js/print-sheet.js?v=3"></script>
+  <script defer src="./js/extra-tools.js?v=3"></script>
 </head>
 <body>
 
@@ -62,15 +62,16 @@
 
   <main class="main-wrap">
 
-    <!-- TAB 1: SCANNER PRO (DocumentMesh + DewarpGrid + ScanFilter + AspectLock) -->
+    <!-- TAB 1: SCANNER PRO -->
     <section id="tab-scan" class="tab-panel active">
       <div class="workspace">
         <aside class="controls-card">
-          <div class="upload-box" onclick="document.getElementById('scanInput').click()">
+          <label for="scanInput" class="upload-box" style="display:block;">
             <input type="file" id="scanInput" accept="image/*" />
             <strong data-i18n="scanUpload">+ បញ្ចូលរូបថតឯកសារ</strong>
             <div class="sub-text">ជ្រើសរើសរូបថត ឬថតឯកសារកោង/ផ្អៀង</div>
-          </div>
+          </label>
+          <div id="scanStatusMsg" class="sub-text" style="color:var(--primary); font-weight:600;"></div>
 
           <div class="hint">
             <strong>🕸️ 8-Point Mesh & Zoom 3.5×៖</strong>
@@ -81,8 +82,8 @@
           <div>
             <div class="section-title" data-i18n="scanFilterTitle">តម្រងស្កេន (ScanFilter)</div>
             <div class="seg-group-3" id="scanModeGroup">
-              <button class="seg-btn active" data-mode="auto_pro">⚡ Auto Pro</button>
-              <button class="seg-btn" data-mode="magic">✨ Magic Pro</button>
+              <button class="seg-btn" data-mode="auto_pro">⚡ Auto Pro</button>
+              <button class="seg-btn active" data-mode="magic">✨ Magic Pro</button>
               <button class="seg-btn" data-mode="lighten">☀️ Lighten</button>
               <button class="seg-btn" data-mode="bw">📄 B&amp;W</button>
               <button class="seg-btn" data-mode="grayscale">🌫️ Gray</button>
@@ -101,16 +102,16 @@
           </div>
 
           <div class="field">
-            <label>ភាពសស្អាតក្រដាស (Whiten) <span id="scanWhitenVal">1.30</span></label>
-            <input type="range" id="scanWhiten" min="1.0" max="1.9" step="0.05" value="1.30" />
+            <label>ភាពសស្អាតក្រដាស (Whiten) <span id="scanWhitenVal">1.45</span></label>
+            <input type="range" id="scanWhiten" min="1.0" max="1.9" step="0.05" value="1.45" />
           </div>
           <div class="field">
             <label>ពន្លឺ (Brightness) <span id="scanBrightVal">0</span></label>
             <input type="range" id="scanBright" min="-40" max="40" step="2" value="0" />
           </div>
           <div class="field">
-            <label>ភាពដិតពណ៌ត្រា &amp; អក្សរ <span id="scanSharpVal">1.30</span></label>
-            <input type="range" id="scanSharp" min="0.8" max="2.0" step="0.05" value="1.30" />
+            <label>ភាពដិតពណ៌ត្រា &amp; អក្សរ <span id="scanSharpVal">1.35</span></label>
+            <input type="range" id="scanSharp" min="0.8" max="2.0" step="0.05" value="1.35" />
           </div>
 
           <div class="field row-between">
@@ -155,7 +156,6 @@
             </div>
           </div>
 
-          <!-- Multi-page DocumentItem Tray -->
           <div class="controls-card" style="padding:12px;">
             <div class="section-title" style="margin-bottom:4px;">
               <span>📚 ទំព័រដែលបានស្កេនរក្សាទុក (DocumentItem List)</span>
@@ -173,11 +173,11 @@
     <section id="tab-id" class="tab-panel">
       <div class="workspace">
         <aside class="controls-card">
-          <div class="upload-box" onclick="document.getElementById('idInput').click()">
+          <label for="idInput" class="upload-box" style="display:block;">
             <input type="file" id="idInput" accept="image/*" />
             <strong>+ បញ្ចូលរូបថតមុខ</strong>
             <div class="sub-text">គាំទ្រ JPG, PNG (រក្សាមុខដើម ១០០%)</div>
-          </div>
+          </label>
 
           <div class="field">
             <label>ម៉ាស៊ីន AI កាត់ផ្ទៃក្រោយ</label>
@@ -368,14 +368,14 @@
     <section id="tab-idcard" class="tab-panel">
       <div class="workspace">
         <aside class="controls-card">
-          <div class="upload-box" onclick="document.getElementById('idCardFrontInput').click()">
+          <label for="idCardFrontInput" class="upload-box" style="display:block;">
             <input type="file" id="idCardFrontInput" accept="image/*" />
             <strong>1. + បញ្ចូលផ្នែកខាងមុខ (Front)</strong>
-          </div>
-          <div class="upload-box" onclick="document.getElementById('idCardBackInput').click()">
+          </label>
+          <label for="idCardBackInput" class="upload-box" style="display:block;">
             <input type="file" id="idCardBackInput" accept="image/*" />
             <strong>2. + បញ្ចូលផ្នែកខាងក្រោយ (Back)</strong>
-          </div>
+          </label>
 
           <div class="field row-between">
             <label for="idCardMagicClean">✨ លុបស្រមោលឱ្យភ្លឺស្អាត</label>
@@ -400,106 +400,4 @@
             <button class="btn btn-accent" id="btnDownloadIdCardPng">⬇️ A4 PNG</button>
             <button class="btn btn-accent" id="btnDownloadIdCardPdf">📑 A4 PDF</button>
           </div>
-          <button class="btn btn-primary" id="btnPrintIdCardA4">🖨️ ព្រីនក្រដាស A4</button>
-        </aside>
-        <div class="canvas-box stage-tall">
-          <h4>ទិដ្ឋភាពក្រដាស A4 (210 × 297 mm @ 300 DPI)</h4>
-          <canvas id="idCardA4Canvas" class="preview"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: KHMER OCR -->
-    <section id="tab-ocr" class="tab-panel">
-      <div class="workspace">
-        <aside class="controls-card">
-          <div class="upload-box" onclick="document.getElementById('ocrInput').click()">
-            <input type="file" id="ocrInput" accept="image/*" />
-            <strong>+ បញ្ចូលរូបភាពដើម្បីអានអក្សរ</strong>
-          </div>
-          <button class="btn" id="btnOcrFromScan">📥 ទាញរូបពី Tab ១ (ស្កេនរួច)</button>
-          <div class="field">
-            <label>ភាសាត្រូវអាន</label>
-            <select id="ocrLangSelect">
-              <option value="khm+eng">🇰🇭 ខ្មែរ + អង់គ្លេស</option>
-              <option value="khm">🇰🇭 ភាសាខ្មែរសុទ្ធ</option>
-              <option value="eng">🇺🇸 អង់គ្លេសសុទ្ធ</option>
-            </select>
-          </div>
-          <button class="btn btn-primary" id="btnRunOcr" disabled>🔍 ចាប់ផ្តើមអានអក្សរ (OCR)</button>
-          <div class="progress-bar-wrap" id="ocrProgressWrap" style="width:100%;">
-            <div class="progress-bar-fill" id="ocrProgressFill"></div>
-          </div>
-          <div id="ocrStatusText" class="sub-text"></div>
-          <hr class="divider" />
-          <button class="btn btn-accent" id="btnCopyOcr" disabled>📋 ចម្លងអក្សរ (Copy)</button>
-          <div class="btn-grid">
-            <button class="btn" id="btnDownloadOcrDoc" disabled>📝 Word (.doc)</button>
-            <button class="btn" id="btnDownloadOcrTxt" disabled>📄 Text (.txt)</button>
-          </div>
-        </aside>
-        <div class="stage-grid">
-          <div class="canvas-box">
-            <h4>រូបភាពសម្រាប់អានអក្សរ</h4>
-            <img id="ocrPreviewImg" style="max-width:100%; max-height:480px; border-radius:6px; display:none;" alt="OCR Preview" />
-          </div>
-          <div class="canvas-box stretch-col">
-            <h4>លទ្ធផលអក្សរ (កែសម្រួលបាន)</h4>
-            <textarea id="ocrOutputText" rows="18" placeholder="អក្សរនឹងបង្ហាញនៅទីនេះ..."></textarea>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 6: PDF MERGE & SPLIT -->
-    <section id="tab-pdf" class="tab-panel">
-      <div class="stage-grid">
-        <div class="controls-card">
-          <div class="section-title">១. ផ្គុំឯកសារ PDF និងរូបភាព</div>
-          <div class="upload-box" onclick="document.getElementById('pdfMergeInput').click()">
-            <input type="file" id="pdfMergeInput" accept=".pdf,image/*" multiple />
-            <strong>+ បន្ថែម PDF ឬរូបភាព (JPG/PNG)</strong>
-          </div>
-          <div class="pdf-list" id="pdfMergeList">
-            <div class="sub-text center-pad">មិនទាន់មានឯកសារទេ</div>
-          </div>
-          <button class="btn btn-primary" id="btnMergePdf" disabled>📑 ផ្គុំ និងទាញយក PDF</button>
-        </div>
-
-        <div class="controls-card">
-          <div class="section-title">២. បំបែក ឬដកស្រង់ទំព័រពី PDF</div>
-          <div class="upload-box" onclick="document.getElementById('pdfSplitInput').click()">
-            <input type="file" id="pdfSplitInput" accept=".pdf" />
-            <strong>+ បញ្ចូលឯកសារ PDF ដើម្បីបំបែក</strong>
-          </div>
-          <div id="pdfSplitInfo" class="hint">សូមបញ្ចូលឯកសារ PDF ដើម្បីមើលចំនួនទំព័រ។</div>
-          <div class="field">
-            <label>ទំព័រត្រូវដកស្រង់ (ឧ. 1-3, 5)</label>
-            <input type="text" id="pdfSplitRange" placeholder="1-3, 5 (ឬទុកទទេដើម្បីបំបែកទាំងអស់)" />
-          </div>
-          <div class="btn-grid">
-            <button class="btn btn-accent" id="btnSplitSinglePdf" disabled>📄 ដកស្រង់ជា PDF ១</button>
-            <button class="btn btn-primary" id="btnSplitSeparatePdfs" disabled>✂️ បំបែកដាច់ៗ</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <div class="modal-backdrop" id="installModal">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 style="margin:0; color:var(--primary);">📲 ដំឡើង AI Print Studio ជា App</h3>
-        <button class="btn btn-sm" id="btnCloseInstallModal">✕</button>
-      </div>
-      <div id="installModalBody" style="font-size:0.9rem; line-height:1.6;"></div>
-    </div>
-  </div>
-
-  <div id="printOnlyContainer">
-    <img id="printOnlyImg" alt="Print Output" />
-  </div>
-  <style id="dynamicPrintStyle"></style>
-</body>
-</html>
+          <button class="btn 
