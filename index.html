@@ -13,7 +13,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=3" />
+  <link rel="stylesheet" href="./style.css?v=4" />
+  <style>
+    .upload-box { position: relative; display: block; overflow: hidden; }
+    .upload-box input[type="file"] {
+      display: block !important; position: absolute; inset: 0;
+      opacity: 0; width: 100%; height: 100%; cursor: pointer; z-index: 2;
+    }
+  </style>
 
   <script>
     window.cvReadyFlag = false;
@@ -30,11 +37,11 @@
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-  <script defer src="./js/app.js?v=3"></script>
-  <script defer src="./js/scanner.js?v=3"></script>
-  <script defer src="./js/id-photo.js?v=3"></script>
-  <script defer src="./js/print-sheet.js?v=3"></script>
-  <script defer src="./js/extra-tools.js?v=3"></script>
+  <script defer src="./js/app.js?v=4"></script>
+  <script defer src="./js/scanner.js?v=4"></script>
+  <script defer src="./js/id-photo.js?v=4"></script>
+  <script defer src="./js/print-sheet.js?v=4"></script>
+  <script defer src="./js/extra-tools.js?v=4"></script>
 </head>
 <body>
 
@@ -46,7 +53,7 @@
     <div class="top-actions">
       <div class="pill" id="cvStatusPill"><span class="dot"></span> <span>OpenCV: កំពុងផ្ទុក...</span></div>
       <div class="pill" id="aiStatusPill"><span class="dot"></span> <span>AI Pro: រួចរាល់</span></div>
-      <button class="btn btn-sm" id="btnLangToggle" title="Switch Language">🌐 KM / EN</button>
+      <button class="btn btn-sm" id="btnLangToggle">🌐 KM / EN</button>
       <button class="install-btn" id="btnInstallApp" data-i18n="installBtn">📲 ដំឡើងកម្មវិធី (Install)</button>
     </div>
   </header>
@@ -66,12 +73,12 @@
     <section id="tab-scan" class="tab-panel active">
       <div class="workspace">
         <aside class="controls-card">
-          <label for="scanInput" class="upload-box" style="display:block;">
+          <label for="scanInput" class="upload-box">
             <input type="file" id="scanInput" accept="image/*" />
             <strong data-i18n="scanUpload">+ បញ្ចូលរូបថតឯកសារ</strong>
             <div class="sub-text">ជ្រើសរើសរូបថត ឬថតឯកសារកោង/ផ្អៀង</div>
           </label>
-          <div id="scanStatusMsg" class="sub-text" style="color:var(--primary); font-weight:600;"></div>
+          <div id="scanStatusMsg" class="sub-text" style="color:var(--primary); font-weight:600;">⏳ កំពុងរៀបចំប្រព័ន្ធស្កេន...</div>
 
           <div class="hint">
             <strong>🕸️ 8-Point Mesh & Zoom 3.5×៖</strong>
@@ -123,14 +130,11 @@
             <button class="btn btn-sm" id="btnAutoDetect" disabled>🎯 ចាប់គែមស្វ័យប្រវត្តិ</button>
             <button class="btn btn-sm" id="btnResetCurve" disabled>↺ តម្រង់គែមត្រង់</button>
           </div>
-
           <div class="btn-grid">
             <button class="btn btn-primary" id="btnRunScan" disabled>⚡ ស្កេនឯកសារ</button>
             <button class="btn" id="btnRotateScan" disabled>🔄 បង្វិល 90°</button>
           </div>
-
           <hr class="divider" />
-
           <button class="btn btn-accent" id="btnAddScanPage" disabled>➕ រក្សាទុកទំព័រ (Multi-Page)</button>
           <div class="btn-grid">
             <button class="btn" id="btnDownloadScanPng" disabled>⬇️ PNG</button>
@@ -173,12 +177,11 @@
     <section id="tab-id" class="tab-panel">
       <div class="workspace">
         <aside class="controls-card">
-          <label for="idInput" class="upload-box" style="display:block;">
+          <label for="idInput" class="upload-box">
             <input type="file" id="idInput" accept="image/*" />
             <strong>+ បញ្ចូលរូបថតមុខ</strong>
             <div class="sub-text">គាំទ្រ JPG, PNG (រក្សាមុខដើម ១០០%)</div>
           </label>
-
           <div class="field">
             <label>ម៉ាស៊ីន AI កាត់ផ្ទៃក្រោយ</label>
             <select id="idAiEngine">
@@ -189,21 +192,17 @@
               <option value="photoroom_api">💎 Photoroom Official API (ត្រូវមាន Key)</option>
             </select>
           </div>
-
           <details class="box-details">
-            <summary>🔑 កំណត់ Photoroom API Key (ជម្រើសបន្ថែម)</summary>
+            <summary>🔑 កំណត់ Photoroom API Key</summary>
             <div class="stack-sm">
-              <span class="sub-text">រក្សាទុកតែលើ Browser របស់អ្នក៖</span>
               <input type="password" id="photoroomApiKey" placeholder="sandbox_... ឬ pr_..." />
               <button class="btn btn-sm" id="btnSavePhotoroomKey">💾 រក្សាទុក Key</button>
             </div>
           </details>
-
           <div class="btn-grid">
             <button class="btn btn-primary" id="btnAiCutout" disabled>✂️ កាត់ផ្ទៃ AI</button>
             <button class="btn" id="btnToggleBgMode" disabled>🔄 បិទ/បើក កាត់ផ្ទៃ</button>
           </div>
-
           <div>
             <div class="section-title">ឧបករណ៍លើរូប (រំកិល / ជក់កែគែម)</div>
             <div class="seg-group-3" id="idToolGroup">
@@ -216,7 +215,6 @@
               <input type="range" id="idBrushSize" min="6" max="70" step="2" value="22" />
             </div>
           </div>
-
           <div class="field">
             <label>ទំហំរូបថតកាត (300 DPI)</label>
             <select id="idSizeSelect">
@@ -226,7 +224,6 @@
               <option value="5x5">5 × 5 cm / 2×2 inch</option>
             </select>
           </div>
-
           <div>
             <div class="section-title">ពណ៌ផ្ទៃខាងក្រោយ</div>
             <div class="swatches" id="bgSwatches">
@@ -239,7 +236,6 @@
               <input type="color" id="idCustomColor" value="#0066CC" class="color-picker" />
             </div>
           </div>
-
           <details class="box-details">
             <summary>👔 បំពាក់អាវធំ / ឯកសណ្ឋាន PNG</summary>
             <div class="stack-sm">
@@ -257,7 +253,6 @@
               <div class="field"><label>ឆ្វេង-ស្តាំ (X)</label><input type="range" id="idSuitX" min="-0.3" max="0.3" step="0.01" value="0" /></div>
             </div>
           </details>
-
           <div class="field">
             <label>សម្អាតគែមស / ម៉ត់គែម <span id="idEdgeCleanVal">20%</span></label>
             <div class="btn-grid">
@@ -265,10 +260,7 @@
               <input type="range" id="idFeather" min="0" max="3" step="0.5" value="0.5" />
             </div>
           </div>
-          <div class="field">
-            <label>ពង្រីកមុខ (Zoom) <span id="idZoomVal">100%</span></label>
-            <input type="range" id="idZoom" min="0.4" max="2.5" step="0.02" value="1" />
-          </div>
+          <div class="field"><label>ពង្រីកមុខ (Zoom) <span id="idZoomVal">100%</span></label><input type="range" id="idZoom" min="0.4" max="2.5" step="0.02" value="1" /></div>
           <div class="field">
             <label>ពន្លឺ / ច្បាស់ <span id="idBrightVal">100% / 100%</span></label>
             <div class="btn-grid">
@@ -276,11 +268,7 @@
               <input type="range" id="idContrast" min="80" max="130" step="1" value="100" />
             </div>
           </div>
-          <div class="field row-between">
-            <label for="idShowGuide">បន្ទាត់តម្រង់មុខ (Guide)</label>
-            <input type="checkbox" id="idShowGuide" checked />
-          </div>
-
+          <div class="field row-between"><label for="idShowGuide">បន្ទាត់តម្រង់មុខ (Guide)</label><input type="checkbox" id="idShowGuide" checked /></div>
           <hr class="divider" />
           <button class="btn btn-primary" id="btnSendIdToPrint" disabled>➡️ បញ្ជូនទៅផ្ទាំងព្រីន 15×10cm</button>
           <div class="btn-grid">
@@ -288,13 +276,9 @@
             <button class="btn" id="btnDownloadIdTransparent" disabled>🏁 ផ្ទៃថ្លា PNG</button>
           </div>
         </aside>
-
         <div class="canvas-box stage-tall">
-          <h4>ទិដ្ឋភាពរូបថតកាត Pro (អូសរំកិល ឬប្រើជក់លុប/ស្ដារគែម)</h4>
-          <div class="loading-overlay" id="idLoader">
-            <div id="idLoaderText">កំពុងដំណើរការ AI...</div>
-            <div class="progress-bar-wrap" id="idProgressWrap"><div class="progress-bar-fill" id="idProgressFill"></div></div>
-          </div>
+          <h4>ទិដ្ឋភាពរូបថតកាត Pro</h4>
+          <div class="loading-overlay" id="idLoader"><div id="idLoaderText">កំពុងដំណើរការ AI...</div><div class="progress-bar-wrap" id="idProgressWrap"><div class="progress-bar-fill" id="idProgressFill"></div></div></div>
           <canvas id="idPreviewCanvas" class="preview checker-bg"></canvas>
           <div id="idMetaInfo" class="meta-info"></div>
         </div>
@@ -311,11 +295,8 @@
               <button class="btn btn-sm" onclick="document.getElementById('printUploadInput').click()">+ បន្ថែមរូប</button>
             </div>
             <input type="file" id="printUploadInput" accept="image/*" multiple hidden />
-            <div class="tray-list" id="printTray">
-              <span class="sub-text">មិនទាន់មានរូបទេ</span>
-            </div>
+            <div class="tray-list" id="printTray"><span class="sub-text">មិនទាន់មានរូបទេ</span></div>
           </div>
-
           <div class="field">
             <label>ទិសក្រដាស 15×10 cm (300 DPI)</label>
             <select id="printOrientation">
@@ -323,7 +304,6 @@
               <option value="portrait">បញ្ឈរ (10 cm × 15 cm | 1181×1772 px)</option>
             </select>
           </div>
-
           <div>
             <div class="section-title">រៀបចំស្វ័យប្រវត្តិ (Auto Layout)</div>
             <div class="btn-grid">
@@ -334,16 +314,8 @@
               <button class="btn btn-sm span-2" data-preset="full">ពេញក្រដាស 15×10 cm (1 សន្លឹក)</button>
             </div>
           </div>
-
-          <div class="field">
-            <label>គម្លាត <span id="printGapVal">2 mm</span></label>
-            <input type="range" id="printGap" min="0" max="6" step="0.5" value="2" />
-          </div>
-          <div class="field row-between">
-            <label for="printCutLines">បន្ទាត់កាត់ (Cut Lines)</label>
-            <input type="checkbox" id="printCutLines" checked />
-          </div>
-
+          <div class="field"><label>គម្លាត <span id="printGapVal">2 mm</span></label><input type="range" id="printGap" min="0" max="6" step="0.5" value="2" /></div>
+          <div class="field row-between"><label for="printCutLines">បន្ទាត់កាត់ (Cut Lines)</label><input type="checkbox" id="printCutLines" checked /></div>
           <div class="btn-grid">
             <button class="btn btn-primary" id="btnFillAllSlots">🪄 ដាក់គ្រប់ប្រអប់</button>
             <button class="btn btn-danger" id="btnClearSlots">🗑️ សម្អាតផ្ទាំង</button>
@@ -355,7 +327,6 @@
           </div>
           <button class="btn btn-primary" id="btnPrintSheet">🖨️ ព្រីនផ្ទាល់ (15×10 cm)</button>
         </aside>
-
         <div class="canvas-box stage-tall">
           <h4>ផ្ទាំងក្រដាស 15cm × 10cm (គុណភាពព្រីន 300 DPI)</h4>
           <canvas id="printSheetCanvas" class="preview pointer"></canvas>
@@ -368,36 +339,32 @@
     <section id="tab-idcard" class="tab-panel">
       <div class="workspace">
         <aside class="controls-card">
-          <label for="idCardFrontInput" class="upload-box" style="display:block;">
+          <label for="idCardFrontInput" class="upload-box">
             <input type="file" id="idCardFrontInput" accept="image/*" />
             <strong>1. + បញ្ចូលផ្នែកខាងមុខ (Front)</strong>
           </label>
-          <label for="idCardBackInput" class="upload-box" style="display:block;">
+          <label for="idCardBackInput" class="upload-box">
             <input type="file" id="idCardBackInput" accept="image/*" />
             <strong>2. + បញ្ចូលផ្នែកខាងក្រោយ (Back)</strong>
           </label>
-
-          <div class="field row-between">
-            <label for="idCardMagicClean">✨ លុបស្រមោលឱ្យភ្លឺស្អាត</label>
-            <input type="checkbox" id="idCardMagicClean" checked />
-          </div>
+          <div class="field row-between"><label for="idCardMagicClean">✨ លុបស្រមោលឱ្យភ្លឺស្អាត</label><input type="checkbox" id="idCardMagicClean" checked /></div>
           <div class="field">
             <label>ចំនួនឈុតលើក្រដាស A4</label>
-            <select id="idCardCopies">
-              <option value="1">១ ឈុត (មុខ + ក្រោយ)</option>
-              <option value="2">២ ឈុត</option>
-              <option value="3">៣ ឈុត</option>
-              <option value="4">៤ ឈុត</option>
-            </select>
+            <select id="idCardCopies"><option value="1">១ ឈុត</option><option value="2">២ ឈុត</option><option value="3">៣ ឈុត</option><option value="4">៤ ឈុត</option></select>
           </div>
-          <div class="field">
-            <label>ទំហំកាត <span id="idCardScaleVal">100%</span></label>
-            <input type="range" id="idCardScale" min="90" max="135" step="5" value="100" />
-          </div>
+          <div class="field"><label>ទំហំកាត <span id="idCardScaleVal">100%</span></label><input type="range" id="idCardScale" min="90" max="135" step="5" value="100" /></div>
           <button class="btn btn-primary" id="btnRenderIdCardA4">🔄 រៀបចំលើក្រដាស A4</button>
           <hr class="divider" />
           <div class="btn-grid">
             <button class="btn btn-accent" id="btnDownloadIdCardPng">⬇️ A4 PNG</button>
             <button class="btn btn-accent" id="btnDownloadIdCardPdf">📑 A4 PDF</button>
           </div>
-          <button class="btn 
+          <button class="btn btn-primary" id="btnPrintIdCardA4">🖨️ ព្រីនក្រដាស A4</button>
+        </aside>
+        <div class="canvas-box stage-tall"><h4>ទិដ្ឋភាពក្រដាស A4 (210 × 297 mm)</h4><canvas id="idCardA4Canvas" class="preview"></canvas></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: KHMER OCR -->
+    <section id="tab-ocr" class="tab-panel">
+                
