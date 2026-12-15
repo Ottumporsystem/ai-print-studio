@@ -90,7 +90,9 @@ async function runImglyISNet(imgEl) {
   const removeBackground = engineCache.imglyMod.removeBackground || engineCache.imglyMod.default;
   const outBlob = await removeBackground(await getBoundedImageBlob(imgEl, 1280), {
     model: 'isnet_quint8',
-    progress: (k, cur, tot) => { if (tot > 0) setAiLoader(true, `កំពុងវិភាគ ISNet Pro (${Math.round(cur / tot * 100)}%)...`, Math.round(cur / tot * 100)); }
+    progress: (k, cur, tot) => {
+      if (tot > 0) setAiLoader(true, `កំពុងវិភាគ ISNet Pro (${Math.round(cur / tot * 100)}%)...`, Math.round(cur / tot * 100));
+    }
   });
   return extractAlphaCanvasFromBlob(outBlob);
 }
@@ -105,7 +107,9 @@ async function runRmbg14(imgEl) {
   if (!engineCache.rmbgModel) {
     engineCache.rmbgModel = await AutoModel.from_pretrained('briaai/RMBG-1.4', {
       config: { model_type: 'custom' },
-      progress_callback: (info) => { if (info?.status === 'progress') setAiLoader(true, `ទាញយក RMBG-1.4 (${Math.round(info.progress)}%)...`, info.progress); }
+      progress_callback: (info) => {
+        if (info && info.status === 'progress') setAiLoader(true, `ទាញយក RMBG-1.4 (${Math.round(info.progress)}%)...`, info.progress);
+      }
     });
     engineCache.rmbgProc = await AutoProcessor.from_pretrained('briaai/RMBG-1.4', {
       config: {
@@ -141,14 +145,16 @@ async function runModnet(imgEl) {
   if (!engineCache.modnetPipe) {
     engineCache.modnetPipe = await engineCache.tfLib.pipeline('background-removal', 'Xenova/modnet', {
       dtype: 'fp32',
-      progress_callback: (info) => { if (info?.status === 'progress') setAiLoader(true, `ទាញយក MODNet (${Math.round(info.progress)}%)...`, info.progress); }
+      progress_callback: (info) => {
+        if (info && info.status === 'progress') setAiLoader(true, `ទាញយក MODNet (${Math.round(info.progress)}%)...`, info.progress);
+      }
     });
   }
   setAiLoader(true, 'កំពុងកាត់រូបភាពមនុស្ស (MODNet)...', 95);
   const url = URL.createObjectURL(await getBoundedImageBlob(imgEl, 1024));
   const out = await engineCache.modnetPipe(url); URL.revokeObjectURL(url);
   const first = Array.isArray(out) ? out[0] : out;
-  const raw = first?.mask ? first.mask : first;
+  const raw = first && first.mask ? first.mask : first;
 
   const mCanvas = document.createElement('canvas');
   mCanvas.width = raw.width; mCanvas.height = raw.height;
@@ -385,4 +391,52 @@ idPreviewCanvas.addEventListener('pointerup', () => { idState.dragging = false; 
 
 document.querySelectorAll('#bgSwatches .swatch').forEach(sw => {
   sw.addEventListener('click', () => {
-    document.querySelectorAll('#bgSwatches .swatch').forEach(s => s.classList.r
+    document.querySelectorAll('#bgSwatches .swatch').forEach(s => s.classList.remove('active'));
+    sw.classList.add('active'); idState.bgColor = sw.dataset.color;
+    if (idState.bgColor !== 'transparent') document.getElementById('idCustomColor').value = idState.bgColor;
+    renderIdCanvas(false);
+  });
+});
+document.getElementById('idCustomColor').addEventListener('input', (e) => {
+  document.querySelectorAll('#bgSwatches .swatch').forEach(s => s.classList.remove('active'));
+  idState.bgColor = e.target.value; renderIdCanvas(false);
+});
+document.getElementById('idSizeSelect').addEventListener('change', (e) => { idState.sizeKey = e.target.value; renderIdCanvas(false); });
+document.getElementById('idEdgeClean').addEventListener('input', (e) => {
+  idState.edgeClean = parseInt(e.target.value, 10);
+  document.getElementById('idEdgeCleanVal').textContent = idState.edgeClean + '%';
+  rebuildRefinedMask(); renderIdCanvas(false);
+});
+document.getElementById('idFeather').addEventListener('input', (e) => { idState.feather = parseFloat(e.target.value); renderIdCanvas(false); });
+document.getElementById('idZoom').addEventListener('input', (e) => {
+  const base = parseFloat(e.target.min) / 0.4;
+  idState.zoom = parseFloat(e.target.value);
+  document.getElementById('idZoomVal').textContent = Math.round((idState.zoom / base) * 100) + '%';
+  renderIdCanvas(false);
+});
+document.getElementById('idBright').addEventListener('input', (e) => {
+  idState.brightness = parseInt(e.target.value, 10);
+  document.getElementById('idBrightVal').textContent = `${idState.brightness}% / ${idState.contrast}%`;
+  renderIdCanvas(false);
+});
+document.getElementById('idContrast').addEventListener('input', (e) => {
+  idState.contrast = parseInt(e.target.value, 10);
+  document.getElementById('idBrightVal').textContent = `${idState.brightness}% / ${idState.contrast}%`;
+  renderIdCanvas(false);
+});
+document.getElementById('idShowGuide').addEventListener('change', (e) => { idState.showGuide = e.target.checked; renderIdCanvas(false); });
+
+document.getElementById('btnDownloadIdPng').addEventListener('click', () => {
+  downloadCanvas(renderIdCanvas(true, false), `id-photo-${idState.sizeKey}.png`);
+});
+document.getElementById('btnDownloadIdTransparent').addEventListener('click', () => {
+  downloadCanvas(renderIdCanvas(true, true), `cutout-transparent-${idState.sizeKey}.png`);
+});
+document.getElementById('btnSendIdToPrint').addEventListener('click', () => {
+  addPhotoToPrintTray(renderIdCanvas(true, false).toDataURL('image/png'), idState.sizeKey);
+  applyPrintPreset(idState.sizeKey);
+  switchToTab('tab-print');
+});
+
+renderIdCanvas(false);
+// END OF ID-PHOTO.JS
