@@ -34,22 +34,20 @@ window.scanState = {
 
 (function initScannerDefaults() {
   const whitenEl = document.getElementById('scanWhiten');
+  const whitenVal = document.getElementById('scanWhitenVal');
   const sharpEl = document.getElementById('scanSharp');
-  if (whitenEl) {
-    whitenEl.value = '1.45';
-    document.getElementById('scanWhitenVal').textContent = '1.45';
-  }
-  if (sharpEl) {
-    sharpEl.value = '1.35';
-    document.getElementById('scanSharpVal').textContent = '1.35';
-  }
+  const sharpVal = document.getElementById('scanSharpVal');
+  if (whitenEl) whitenEl.value = '1.45';
+  if (whitenVal) whitenVal.textContent = '1.45';
+  if (sharpEl) sharpEl.value = '1.35';
+  if (sharpVal) sharpVal.textContent = '1.35';
   document.querySelectorAll('#scanModeGroup .seg-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.mode === 'magic');
   });
 })();
 
 /* ============================================================================
-   UNIT-SQUARE TO QUAD HOMOGRAPHY + COONS DEWARP GRID (Float32Array)
+   UNIT-SQUARE TO QUAD HOMOGRAPHY + COONS DEWARP GRID
    ============================================================================ */
 function computeUnitToQuadHomography(cornersPx) {
   const [p0, p1, p2, p3] = cornersPx;
@@ -130,38 +128,71 @@ function sampleDewarpGrid(grid, outW, outH) {
 }
 
 /* ============================================================================
-   UPLOAD & PRO AUTO CORNER DETECTION (PAPER-SCORE + OTSU + MULTI-CANNY)
+   UPLOAD & SAFE IMAGE LOADING
    ============================================================================ */
 document.getElementById('scanInput').addEventListener('change', (e) => {
-  const file = e.target.files[0];
+  const input = e.target;
+  const file = input.files && input.files[0];
   if (!file) return;
+
   const url = URL.createObjectURL(file);
   const img = new Image();
+
   img.onload = () => {
-    const maxDim = 2200;
-    let w = img.naturalWidth, h = img.naturalHeight;
-    if (Math.max(w, h) > maxDim) {
-      const s = maxDim / Math.max(w, h);
-      w = Math.round(w * s); h = Math.round(h * s);
+    try {
+      const maxDim = 2200;
+      let w = img.naturalWidth, h = img.naturalHeight;
+      if (Math.max(w, h) > maxDim) {
+        const s = maxDim / Math.max(w, h);
+        w = Math.round(w * s); h = Math.round(h * s);
+      }
+      scanState.origCanvas.width = w;
+      scanState.origCanvas.height = h;
+      scanState.origCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+      // Show immediately with safe default box first
+      scanState.mesh.corners = [
+        { x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 },
+        { x: 0.95, y: 0.95 }, { x: 0.05, y: 0.95 }
+      ];
+      resetMidsToStraight();
+      drawSourceWithMesh();
+
+      ['btnRunScan', 'btnAutoDetect', 'btnResetCurve'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = false;
+      });
+
+      // Scroll smoothly to work canvas on mobile
+      if (window.innerWidth <= 960) {
+        scanSourceCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      // Run smart edge detection + scan
+      setTimeout(() => {
+        scanState.mesh.corners = detectPaperCorners(scanState.origCanvas);
+        resetMidsToStraight();
+        drawSourceWithMesh();
+        runDocumentScan();
+      }, 40);
+    } finally {
+      URL.revokeObjectURL(url);
+      input.value = '';
     }
-    scanState.origCanvas.width = w;
-    scanState.origCanvas.height = h;
-    scanState.origCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
-
-    scanState.mesh.corners = detectPaperCorners(scanState.origCanvas);
-    resetMidsToStraight();
-    drawSourceWithMesh();
-
-    ['btnRunScan', 'btnAutoDetect', 'btnResetCurve'].forEach(id => {
-      document.getElementById(id).disabled = false;
-    });
-    runDocumentScan();
-    URL.revokeObjectURL(url);
   };
+
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    input.value = '';
+    alert('មិនអាចបើករូបភាពនេះបានទេ! សូមប្រើរូបភាពប្រភេទ JPG ឬ PNG។');
+  };
+
   img.src = url;
-  e.target.value = '';
 });
 
+/* ============================================================================
+   SMART PAPER CORNER DETECTION (SAFE PADDED CANVAS + OTSU + MULTI-CANNY)
+   ============================================================================ */
 function orderCorners(pts) {
   const sum = [...pts].sort((a, b) => (a.x + a.y) - (b.x + b.y));
   const rem = [sum[1], sum[2]].sort((a, b) => (a.y - a.x) - (b.y - b.x));
@@ -178,11 +209,8 @@ function quadArea(q) {
 }
 
 function isValidQuad(q, w, h) {
-  const area = quadArea(q);
-  const imgArea = w * h;
+  const area = quadArea(q), imgArea = w * h;
   if (area < imgArea * 0.14 || area > imgArea * 0.985) return false;
-
-  // Check interior angles & minimum edge lengths
   for (let i = 0; i < 4; i++) {
     const pPrev = q[(i + 3) % 4], pCur = q[i], pNext = q[(i + 1) % 4];
     const v1x = pPrev.x - pCur.x, v1y = pPrev.y - pCur.y;
@@ -196,7 +224,6 @@ function isValidQuad(q, w, h) {
   return true;
 }
 
-// Extract 4 true corners from any convex hull (works even with curved paper or rotated angle)
 function extractFourCornersFromHull(hullPts) {
   if (hullPts.length < 4) return null;
   let bestAng = 0, bestBoxArea = Infinity;
@@ -206,98 +233,88 @@ function extractFourCornersFromHull(hullPts) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
     for (const p of hullPts) {
-      const u = p.x * ca + p.y * sa;
-      const v = -p.x * sa + p.y * ca;
+      const u = p.x * ca + p.y * sa, v = -p.x * sa + p.y * ca;
       if (u < minU) minU = u; if (u > maxU) maxU = u;
       if (v < minV) minV = v; if (v > maxV) maxV = v;
     }
     const boxArea = (maxU - minU) * (maxV - minV);
     if (boxArea < bestBoxArea) { bestBoxArea = boxArea; bestAng = ang; }
   }
-
-  const ux = Math.cos(bestAng), uy = Math.sin(bestAng);
-  const vx = -uy, vy = ux;
+  const ux = Math.cos(bestAng), uy = Math.sin(bestAng), vx = -uy, vy = ux;
   const dirs = [
-    { dx: -ux - vx, dy: -uy - vy },
-    { dx: ux - vx, dy: uy - vy },
-    { dx: ux + vx, dy: uy + vy },
-    { dx: -ux + vx, dy: -uy + vy }
+    { dx: -ux - vx, dy: -uy - vy }, { dx: ux - vx, dy: uy - vy },
+    { dx: ux + vx, dy: uy + vy }, { dx: -ux + vx, dy: -uy + vy }
   ];
-
-  const corners = dirs.map(d => {
+  return orderCorners(dirs.map(d => {
     let bestP = hullPts[0], bestDot = -Infinity;
     for (const p of hullPts) {
       const dot = p.x * d.dx + p.y * d.dy;
       if (dot > bestDot) { bestDot = dot; bestP = p; }
     }
     return bestP;
-  });
-  return orderCorners(corners);
+  }));
 }
 
-function collectBestQuadFromBinary(binMat, w, h, pad, weight = 1.0) {
+function collectBestQuadFromBinary(binMat, w, h, pad, weight) {
   const contours = new cv.MatVector(), hierarchy = new cv.Mat();
   let bestCandidate = null;
   try {
     cv.findContours(binMat, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
     for (let i = 0; i < contours.size(); i++) {
-      const cnt = contours.get(i);
-      const area = cv.contourArea(cnt);
-      if (area < w * h * 0.14) { cnt.delete(); continue; }
+      let cnt = null, hull = null;
+      try {
+        cnt = contours.get(i);
+        const area = cv.contourArea(cnt);
+        if (area < w * h * 0.14) continue;
 
-      const hull = new cv.Mat();
-      cv.convexHull(cnt, hull);
-      const hullArea = cv.contourArea(hull);
-      const peri = cv.arcLength(hull, true);
+        hull = new cv.Mat();
+        cv.convexHull(cnt, hull, false, true);
+        const hullArea = cv.contourArea(hull);
+        const peri = cv.arcLength(hull, true);
 
-      let quad = null;
-      // 1. Try approxPolyDP sweep first
-      for (const eps of [0.02, 0.03, 0.045, 0.065]) {
-        const approx = new cv.Mat();
-        cv.approxPolyDP(hull, approx, eps * peri, true);
-        if (approx.rows === 4) {
-          const pts = [];
-          for (let j = 0; j < 4; j++) {
-            pts.push({
-              x: Math.max(0, Math.min(w, approx.data32S[j * 2] - pad)),
-              y: Math.max(0, Math.min(h, approx.data32S[j * 2 + 1] - pad))
+        let quad = null;
+        for (const eps of [0.02, 0.03, 0.045, 0.065]) {
+          const approx = new cv.Mat();
+          try {
+            cv.approxPolyDP(hull, approx, eps * peri, true);
+            if (approx.rows === 4) {
+              const pts = [];
+              for (let j = 0; j < 4; j++) {
+                pts.push({
+                  x: Math.max(0, Math.min(w, approx.data32S[j * 2] - pad)),
+                  y: Math.max(0, Math.min(h, approx.data32S[j * 2 + 1] - pad))
+                });
+              }
+              quad = orderCorners(pts);
+              break;
+            }
+          } finally { approx.delete(); }
+        }
+
+        if (!quad && hull.rows >= 4) {
+          const hullPts = [];
+          for (let j = 0; j < hull.rows; j++) {
+            hullPts.push({
+              x: Math.max(0, Math.min(w, hull.data32S[j * 2] - pad)),
+              y: Math.max(0, Math.min(h, hull.data32S[j * 2 + 1] - pad))
             });
           }
-          approx.delete();
-          quad = orderCorners(pts);
-          break;
+          quad = extractFourCornersFromHull(hullPts);
         }
-        approx.delete();
-      }
 
-      // 2. Fallback to rotated-frame extreme corners of convex hull (handles curved edges!)
-      if (!quad && hull.rows >= 4) {
-        const hullPts = [];
-        for (let j = 0; j < hull.rows; j++) {
-          hullPts.push({
-            x: Math.max(0, Math.min(w, hull.data32S[j * 2] - pad)),
-            y: Math.max(0, Math.min(h, hull.data32S[j * 2 + 1] - pad))
-          });
+        if (quad && isValidQuad(quad, w, h)) {
+          const qA = quadArea(quad), areaRatio = qA / (w * h);
+          const solidity = Math.min(1, area / Math.max(1, hullArea));
+          const borderPenalty = areaRatio > 0.96 ? 0.45 : 1.0;
+          const score = areaRatio * solidity * borderPenalty * weight;
+          if (!bestCandidate || score > bestCandidate.score) {
+            bestCandidate = { score, quad: quad.map(p => ({ x: p.x / w, y: p.y / h })) };
+          }
         }
-        quad = extractFourCornersFromHull(hullPts);
+      } finally {
+        if (hull) hull.delete();
+        if (cnt) cnt.delete();
       }
-
-      if (quad && isValidQuad(quad, w, h)) {
-        const qA = quadArea(quad);
-        const areaRatio = qA / (w * h);
-        const solidity = Math.min(1, area / Math.max(1, hullArea));
-        // Slight penalty if quad hugs >96% of frame (avoids selecting entire image border)
-        const borderPenalty = areaRatio > 0.96 ? 0.45 : 1.0;
-        const score = areaRatio * solidity * borderPenalty * weight;
-        if (!bestCandidate || score > bestCandidate.score) {
-          bestCandidate = {
-            score,
-            quad: quad.map(p => ({ x: p.x / w, y: p.y / h }))
-          };
-        }
-      }
-      hull.delete();
-      cnt.delete();
     }
     return bestCandidate;
   } finally {
@@ -309,69 +326,68 @@ function detectPaperCorners(srcCanvas) {
   const fallback = [{ x: 0.05, y: 0.05 }, { x: 0.95, y: 0.05 }, { x: 0.95, y: 0.95 }, { x: 0.05, y: 0.95 }];
   if (!window.cvReadyFlag || !window.cv || !window.cv.Mat) return fallback;
 
-  const scale = Math.min(1, 440 / Math.max(srcCanvas.width, srcCanvas.height));
+  const scale = Math.min(1, 420 / Math.max(srcCanvas.width, srcCanvas.height));
   const w = Math.round(srcCanvas.width * scale), h = Math.round(srcCanvas.height * scale);
-  const tmp = document.createElement('canvas');
-  tmp.width = w; tmp.height = h;
-  const tCtx = tmp.getContext('2d');
-  tCtx.drawImage(srcCanvas, 0, 0, w, h);
+  const pad = 4, pw = w + pad * 2, ph = h + pad * 2;
 
-  // Build Paper-Score grayscale array: bright AND low-saturation (separates white paper from brown wood desks!)
-  const imgData = tCtx.getImageData(0, 0, w, h).data;
-  const paperScore = new Uint8Array(w * h);
+  // Draw onto padded canvas (black 4px border safely closes edges without cv.copyMakeBorder)
+  const tmp = document.createElement('canvas');
+  tmp.width = pw; tmp.height = ph;
+  const tCtx = tmp.getContext('2d');
+  tCtx.fillStyle = '#000000';
+  tCtx.fillRect(0, 0, pw, ph);
+  tCtx.drawImage(srcCanvas, pad, pad, w, h);
+
+  // Build Paper-Score array: bright AND low-saturation (white paper vs wooden/colored desk)
+  const imgData = tCtx.getImageData(0, 0, pw, ph).data;
+  const paperScore = new Uint8Array(pw * ph);
   for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
     const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
     const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
     const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
-    const chroma = maxC - minC;
-    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-    const val = gray - chroma * 0.85;
+    const val = (0.299 * r + 0.587 * g + 0.114 * b) - (maxC - minC) * 0.85;
     paperScore[p] = val < 0 ? 0 : (val > 255 ? 255 : val);
   }
 
-  const pad = 4;
-  let src = null, gray = null, scoreMat = null, smooth = null, padded = null;
-  let otsuScore = null, otsuGray = null, edges = null, kClose = null, kOpen = null;
+  let src = null, gray = null, scoreMat = null, smooth = null;
+  let otsu1 = null, otsu2 = null, edges = null, morph = null, k9 = null, k5 = null;
   const candidates = [];
 
   try {
-    scoreMat = cv.matFromArray(h, w, cv.CV_8UC1, paperScore);
+    k9 = cv.Mat.ones(9, 9, cv.CV_8U);
+    k5 = cv.Mat.ones(5, 5, cv.CV_8U);
     smooth = new cv.Mat();
+    morph = new cv.Mat();
+
+    // Strategy 1: Paper-Score Otsu
+    scoreMat = cv.matFromArray(ph, pw, cv.CV_8UC1, paperScore);
     cv.GaussianBlur(scoreMat, smooth, new cv.Size(7, 7), 0);
-
-    kClose = cv.Mat.ones(9, 9, cv.CV_8U);
-    kOpen = cv.Mat.ones(5, 5, cv.CV_8U);
-
-    // Strategy 1: Paper-Score Otsu (Best for white sheets on wooden/colored desks)
-    otsuScore = new cv.Mat();
-    cv.threshold(smooth, otsuScore, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-    cv.morphologyEx(otsuScore, otsuScore, cv.MORPH_CLOSE, kClose);
-    cv.morphologyEx(otsuScore, otsuScore, cv.MORPH_OPEN, kOpen);
-    padded = new cv.Mat();
-    cv.copyMakeBorder(otsuScore, padded, pad, pad, pad, pad, cv.BORDER_CONSTANT, new cv.Scalar(0));
-    const c1 = collectBestQuadFromBinary(padded, w, h, pad, 1.15);
+    otsu1 = new cv.Mat();
+    cv.threshold(smooth, otsu1, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+    cv.dilate(otsu1, morph, k9);
+    cv.erode(morph, otsu1, k9);
+    const c1 = collectBestQuadFromBinary(otsu1, w, h, pad, 1.15);
     if (c1) candidates.push(c1);
 
-    // Strategy 2: Standard Grayscale Otsu (Best for bright sheets on dark surfaces)
+    // Strategy 2: Grayscale Otsu
     src = cv.imread(tmp);
     gray = new cv.Mat();
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
     cv.GaussianBlur(gray, smooth, new cv.Size(7, 7), 0);
-    otsuGray = new cv.Mat();
-    cv.threshold(smooth, otsuGray, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-    cv.morphologyEx(otsuGray, otsuGray, cv.MORPH_CLOSE, kClose);
-    cv.copyMakeBorder(otsuGray, padded, pad, pad, pad, pad, cv.BORDER_CONSTANT, new cv.Scalar(0));
-    const c2 = collectBestQuadFromBinary(padded, w, h, pad, 1.05);
+    otsu2 = new cv.Mat();
+    cv.threshold(smooth, otsu2, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+    cv.dilate(otsu2, morph, k9);
+    cv.erode(morph, otsu2, k9);
+    const c2 = collectBestQuadFromBinary(otsu2, w, h, pad, 1.05);
     if (c2) candidates.push(c2);
 
-    // Strategy 3: Multi-Threshold Canny (Best when desk is also light-colored)
+    // Strategy 3: Multi-Threshold Canny
     edges = new cv.Mat();
     for (const [t1, t2] of [[30, 95], [55, 160]]) {
       cv.Canny(smooth, edges, t1, t2);
-      cv.dilate(edges, edges, kOpen);
-      cv.morphologyEx(edges, edges, cv.MORPH_CLOSE, kClose);
-      cv.copyMakeBorder(edges, padded, pad, pad, pad, pad, cv.BORDER_CONSTANT, new cv.Scalar(0));
-      const c3 = collectBestQuadFromBinary(padded, w, h, pad, 0.95);
+      cv.dilate(edges, morph, k9);
+      cv.erode(morph, edges, k5);
+      const c3 = collectBestQuadFromBinary(edges, w, h, pad, 0.95);
       if (c3) candidates.push(c3);
     }
 
@@ -379,13 +395,13 @@ function detectPaperCorners(srcCanvas) {
     candidates.sort((a, b) => b.score - a.score);
     return candidates[0].quad;
   } catch (err) {
-    console.warn('Edge detect error:', err);
+    console.warn('Edge detect fallback:', err);
     return fallback;
   } finally {
     if (src) src.delete(); if (gray) gray.delete(); if (scoreMat) scoreMat.delete();
-    if (smooth) smooth.delete(); if (padded) padded.delete();
-    if (otsuScore) otsuScore.delete(); if (otsuGray) otsuGray.delete();
-    if (edges) edges.delete(); if (kClose) kClose.delete(); if (kOpen) kOpen.delete();
+    if (smooth) smooth.delete(); if (otsu1) otsu1.delete(); if (otsu2) otsu2.delete();
+    if (edges) edges.delete(); if (morph) morph.delete();
+    if (k9) k9.delete(); if (k5) k5.delete();
   }
 }
 
@@ -484,12 +500,4 @@ function drawSourceWithMesh() {
     scanSrcCtx.restore();
 
     scanSrcCtx.beginPath(); scanSrcCtx.arc(lx, ly, r, 0, Math.PI * 2);
-    scanSrcCtx.lineWidth = 4; scanSrcCtx.strokeStyle = '#f59e0b'; scanSrcCtx.stroke();
-  }
-  scanSrcCtx.restore();
-}
-
-scanSourceCanvas.addEventListener('pointerdown', (e) => {
-  if (!scanState.origCanvas.width) return;
-  const pos = getCanvasPointerPos(scanSourceCanvas, e);
-  let minDist = 30, hitType = null, hitIdx = -1;
+    scanSrcCtx.lineWidth
