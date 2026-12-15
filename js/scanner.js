@@ -80,7 +80,6 @@ function sampleDewarpGrid(grid, outW, outH) {
   return { mapX, mapY };
 }
 
-// Upload Image
 document.getElementById('scanInput').addEventListener('change', (e) => {
   const input = e.target, file = input.files && input.files[0];
   if (!file) return;
@@ -348,4 +347,180 @@ document.getElementById('scanSharp').addEventListener('input', (e) => { scanStat
 ['scanWhiten', 'scanBright', 'scanSharp'].forEach(id => document.getElementById(id).addEventListener('change', () => { if (scanState.origCanvas.width) runDocumentScan(); }));
 document.getElementById('scanShowGrid').addEventListener('change', (e) => { scanState.showGrid = e.target.checked; drawSourceWithMesh(); });
 document.getElementById('btnResetCurve').addEventListener('click', () => { resetMidsToStraight(); drawSourceWithMesh(); runDocumentScan(); });
-document.getElementById('btnAutoDetect').addEventListener('click', () => { scanState.mesh.corners = detectPaperCorners(scanState.origCanvas); resetMidsToStraight(); drawSourceWithMesh(); runDocumentScan(); }
+document.getElementById('btnAutoDetect').addEventListener('click', () => { scanState.mesh.corners = detectPaperCorners(scanState.origCanvas); resetMidsToStraight(); drawSourceWithMesh(); runDocumentScan(); });
+document.getElementById('btnRunScan').addEventListener('click', runDocumentScan);
+
+function processScanPureJS(origCanvas, mPx, outW, outH) {
+  const s = Math.min(1, 1300 / Math.max(outW, outH));
+  const w = Math.round(outW * s), h = Math.round(outH * s);
+  const { mapX, mapY } = sampleDewarpGrid(buildDewarpGrid(mPx, 41, 41), w, h);
+  const ow = origCanvas.width, oh = origCanvas.height;
+  const srcD = origCanvas.getContext('2d').getImageData(0, 0, ow, oh).data;
+  scanResultCanvas.width = w; scanResultCanvas.height = h;
+  const ctx = scanResultCanvas.getContext('2d'), dstImg = ctx.createImageData(w, h), dstD = dstImg.data;
+  for (let i = 0; i < w * h; i++) {
+    const sx = Math.max(0, Math.min(ow - 1, Math.round(mapX[i])));
+    const sy = Math.max(0, Math.min(oh - 1, Math.round(mapY[i])));
+    const si = (sy * ow + sx) * 4, di = i * 4;
+    dstD[di] = srcD[si]; dstD[di + 1] = srcD[si + 1]; dstD[di + 2] = srcD[si + 2]; dstD[di + 3] = 255;
+  }
+  ctx.putImageData(dstImg, 0, 0);
+  if (scanState.mode !== 'original') {
+    applyCamScannerEnhance(scanResultCanvas, scanState.mode, scanState.whiten, scanState.brightness, scanState.sharpness);
+  }
+}
+
+function runDocumentScan() {
+  const orig = scanState.origCanvas; if (!orig.width) return;
+  const loader = document.getElementById('scanLoader'); loader.classList.add('show');
+  setTimeout(() => {
+    try {
+      const mPx = { corners: scanState.mesh.corners.map(c => ({ x: c.x * orig.width, y: c.y * orig.height })), mids: scanState.mesh.mids.map(m => ({ x: m.x * orig.width, y: m.y * orig.height })) };
+      const [tl, tr, br, bl] = mPx.corners;
+      let outW = Math.max(240, Math.round(Math.max(Math.hypot(tr.x - tl.x, tr.y - tl.y), Math.hypot(br.x - bl.x, br.y - bl.y))));
+      let outH = Math.max(240, Math.round(Math.max(Math.hypot(bl.x - tl.x, bl.y - tl.y), Math.hypot(br.x - tr.x, br.y - tr.y))));
+      const ratio = ASPECT_RATIOS[scanState.aspectLock];
+      if (ratio) {
+        const land = outW > outH;
+        if (scanState.aspectLock === 'idcard') { if (land) outH = Math.round(outW / ratio); else outW = Math.round(outH / ratio); }
+        else { if (land) outW = Math.round(outH * ratio); else outH = Math.round(outW * ratio); }
+      }
+      if (Math.max(outW, outH) > 2000) { const s = 2000 / Math.max(outW, outH); outW = Math.round(outW * s); outH = Math.round(outH * s); }
+
+      if (window.cvReadyFlag && window.cv && window.cv.Mat) {
+        processScanWithOpenCV(orig, mPx, outW, outH);
+        setScanStatus(`✅ ស្កេន Pro រួចរាល់ (${outW}×${outH} px)`);
+      } else {
+        processScanPureJS(orig, mPx, outW, outH);
+        setScanStatus(`✅ ស្កេនរួចរាល់ (Fast Mode)`);
+      }
+      scanState.hasScanned = true;
+    } catch (err) { setScanStatus('❌ Scan Error: ' + err.message, true); }
+    finally { loader.classList.remove('show'); }
+  }, 30);
+}
+
+function normChannel(ch, w, h) {
+  const sw = Math.max(40, Math.round(w / 4)), sh = Math.max(40, Math.round(h / 4));
+  const sm = new cv.Mat(), dl = new cv.Mat(), bl = new cv.Mat(), bg = new cv.Mat(), nm = new cv.Mat(), k = cv.Mat.ones(7, 7, cv.CV_8U);
+  try {
+    cv.resize(ch, sm, new cv.Size(sw, sh), 0, 0, cv.INTER_AREA); cv.dilate(sm, dl, k);
+    cv.GaussianBlur(dl, bl, new cv.Size(17, 17), 0); cv.resize(bl, bg, new cv.Size(w, h), 0, 0, cv.INTER_LINEAR);
+    cv.divide(ch, bg, nm, 255); return nm;
+  } finally { [sm, dl, bl, bg, k].forEach(m => m.delete()); }
+}
+
+function applyCamScannerEnhance(canvas, mode, whiten, brightness, vibrancy) {
+  const ctx = canvas.getContext('2d'), imgData = ctx.getImageData(0, 0, canvas.width, canvas.height), d = imgData.data;
+  const baseCut = Math.max(165, Math.min(244, 244 - (whiten - 1.0) * 72 + (mode === 'magic' ? -6 : 0)));
+  const blackFloor = Math.max(0, Math.min(70, 24 - brightness * 0.45)), gamma = mode === 'magic' ? 2.15 : 1.78, sat = Math.max(1.0, vibrancy);
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), ch = mx - mn;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b, cut = Math.min(246, baseCut + Math.min(30, ch * 1.2));
+    if (lum >= cut) { d[i] = d[i + 1] = d[i + 2] = 255; continue; }
+    let t = Math.max(0, Math.min(1, (lum - blackFloor) / Math.max(30, cut - blackFloor)));
+    const tl = Math.pow(t, gamma) * 255, gain = lum > 1 ? tl / lum : 0;
+    r *= gain; g *= gain; b *= gain;
+    if (sat > 1.0 && ch > 8) { r = tl + (r - tl) * sat; g = tl + (g - tl) * sat; b = tl + (b - tl) * sat; }
+    d[i] = r < 0 ? 0 : (r > 255 ? 255 : r); d[i + 1] = g < 0 ? 0 : (g > 255 ? 255 : g); d[i + 2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+  }
+  ctx.putImageData(imgData, 0, 0);
+}
+
+function processScanWithOpenCV(origCanvas, mPx, outW, outH) {
+  const { mode, whiten, brightness, sharpness } = scanState;
+  const { mapX, mapY } = sampleDewarpGrid(buildDewarpGrid(mPx, 41, 41), outW, outH);
+  let src = null, mx = null, my = null, warped = null, rgb = null, pl = null, oc = null, mg = null, fm = null;
+  try {
+    src = cv.imread(origCanvas); mx = cv.matFromArray(outH, outW, cv.CV_32FC1, mapX); my = cv.matFromArray(outH, outW, cv.CV_32FC1, mapY);
+    warped = new cv.Mat();
+    try { cv.remap(src, warped, mx, my, cv.INTER_LINEAR, cv.BORDER_REPLICATE); }
+    catch {
+      const [tl, tr, br, bl] = mPx.corners;
+      const sT = cv.matFromArray(4, 1, cv.CV_32FC2, [tl.x, tl.y, tr.x, tr.y, br.x, br.y, bl.x, bl.y]);
+      const dT = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, outW, 0, outW, outH, 0, outH]), M = cv.getPerspectiveTransform(sT, dT);
+      cv.warpPerspective(src, warped, M, new cv.Size(outW, outH), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+      sT.delete(); dT.delete(); M.delete();
+    }
+    if (mode === 'original') { cv.imshow(scanResultCanvas, warped); return; }
+    if (mode === 'auto_pro' || mode === 'magic' || mode === 'lighten') {
+      rgb = new cv.Mat(); cv.cvtColor(warped, rgb, cv.COLOR_RGBA2RGB);
+      pl = new cv.MatVector(); cv.split(rgb, pl); oc = new cv.MatVector();
+      const n0 = normChannel(pl.get(0), outW, outH), n1 = normChannel(pl.get(1), outW, outH), n2 = normChannel(pl.get(2), outW, outH);
+      oc.push_back(n0); oc.push_back(n1); oc.push_back(n2); mg = new cv.Mat(); cv.merge(oc, mg);
+      if (mode === 'lighten') {
+        const sf = new cv.Mat(); cv.addWeighted(rgb, 0.3, mg, 0.7, 0, sf); fm = new cv.Mat();
+        sf.convertTo(fm, -1, 1.05, 8 + brightness); cv.imshow(scanResultCanvas, fm); sf.delete();
+      } else {
+        const gs = new cv.Mat(); cv.GaussianBlur(mg, gs, new cv.Size(0, 0), 1.0); fm = new cv.Mat();
+        const sw = Math.min(1.6, Math.max(1.2, sharpness));
+        cv.addWeighted(mg, sw, gs, -(sw - 1), 0, fm); cv.imshow(scanResultCanvas, fm);
+        applyCamScannerEnhance(scanResultCanvas, mode, whiten, brightness, sharpness); gs.delete();
+      }
+      n0.delete(); n1.delete(); n2.delete();
+    } else if (mode === 'grayscale') {
+      const gr = new cv.Mat(); cv.cvtColor(warped, gr, cv.COLOR_RGBA2GRAY);
+      const nm = normChannel(gr, outW, outH); cv.imshow(scanResultCanvas, nm);
+      applyCamScannerEnhance(scanResultCanvas, 'auto_pro', whiten, brightness, 1.0); gr.delete(); nm.delete();
+    } else if (mode === 'bw') {
+      const gr = new cv.Mat(); cv.cvtColor(warped, gr, cv.COLOR_RGBA2GRAY);
+      const nm = normChannel(gr, outW, outH), sm = new cv.Mat(); cv.GaussianBlur(nm, sm, new cv.Size(3, 3), 0);
+      fm = new cv.Mat(); cv.adaptiveThreshold(sm, fm, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, Math.max(17, Math.round(Math.min(outW, outH) / 42) | 1), 16);
+      cv.imshow(scanResultCanvas, fm); gr.delete(); nm.delete(); sm.delete();
+    }
+  } finally { [src, mx, my, warped, rgb, pl, oc, mg, fm].forEach(m => m && m.delete()); }
+}
+
+let activeScanDocId = null;
+function renderScanDocTray() {
+  const tray = document.getElementById('scanDocTray'), docs = window.DocumentStore.filter(d => d.source === 'scanner');
+  document.getElementById('btnExportAllScanPdf').disabled = docs.length === 0;
+  if (!docs.length) { tray.innerHTML = '<span class="sub-text">ចុច "➕ រក្សាទុកទំព័រ" ដើម្បីប្រមូលឯកសារច្រើនទំព័រជា PDF តែមួយ</span>'; return; }
+  tray.innerHTML = '';
+  docs.forEach((doc, idx) => {
+    const card = document.createElement('div'); card.className = 'doc-item-card' + (doc.id === activeScanDocId ? ' active' : '');
+    const im = document.createElement('img'); im.src = doc.dataUrl;
+    const num = document.createElement('span'); num.className = 'doc-item-num'; num.textContent = `P${idx + 1}`;
+    const del = document.createElement('button'); del.className = 'doc-item-del'; del.textContent = '×';
+    del.onclick = (e) => { e.stopPropagation(); const i = window.DocumentStore.findIndex(d => d.id === doc.id); if (i !== -1) window.DocumentStore.splice(i, 1); renderScanDocTray(); };
+    card.onclick = () => { activeScanDocId = doc.id; const im2 = new Image(); im2.onload = () => { scanResultCanvas.width = im2.naturalWidth; scanResultCanvas.height = im2.naturalHeight; scanResultCanvas.getContext('2d').drawImage(im2, 0, 0); }; im2.src = doc.dataUrl; renderScanDocTray(); };
+    card.append(im, num, del); tray.appendChild(card);
+  });
+}
+
+document.getElementById('btnAddScanPage').addEventListener('click', () => {
+  if (!scanState.hasScanned) return;
+  activeScanDocId = createDocumentItem({ name: `Page_${window.DocumentStore.length + 1}`, dataUrl: scanResultCanvas.toDataURL('image/jpeg', 0.94), width: scanResultCanvas.width, height: scanResultCanvas.height, source: 'scanner' }).id;
+  renderScanDocTray();
+});
+document.getElementById('btnExportAllScanPdf').addEventListener('click', () => {
+  const docs = window.DocumentStore.filter(d => d.source === 'scanner'); if (!docs.length) return;
+  const { jsPDF } = window.jspdf; let pdf = null;
+  docs.forEach((d, idx) => {
+    const land = d.width > d.height;
+    if (idx === 0) pdf = new jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' }); else pdf.addPage('a4', land ? 'landscape' : 'portrait');
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), r = Math.min(pw / d.width, ph / d.height);
+    pdf.addImage(d.dataUrl, 'JPEG', (pw - d.width * r) / 2, (ph - d.height * r) / 2, d.width * r, d.height * r);
+  });
+  pdf.save(`scanned-${docs.length}-pages-a4.pdf`);
+});
+document.getElementById('btnRotateScan').addEventListener('click', () => {
+  if (!scanState.hasScanned) return;
+  const tmp = document.createElement('canvas'); tmp.width = scanResultCanvas.height; tmp.height = scanResultCanvas.width;
+  const ctx = tmp.getContext('2d'); ctx.translate(tmp.width / 2, tmp.height / 2); ctx.rotate(Math.PI / 2);
+  ctx.drawImage(scanResultCanvas, -scanResultCanvas.width / 2, -scanResultCanvas.height / 2);
+  scanResultCanvas.width = tmp.width; scanResultCanvas.height = tmp.height; scanResultCanvas.getContext('2d').drawImage(tmp, 0, 0);
+});
+document.getElementById('btnDownloadScanPng').addEventListener('click', () => downloadCanvas(scanResultCanvas, 'scanned-pro.png'));
+document.getElementById('btnDownloadScanPdf').addEventListener('click', () => {
+  const { jsPDF } = window.jspdf, land = scanResultCanvas.width > scanResultCanvas.height;
+  const doc = new jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), r = Math.min(pw / scanResultCanvas.width, ph / scanResultCanvas.height);
+  doc.addImage(scanResultCanvas.toDataURL('image/jpeg', 0.94), 'JPEG', (pw - scanResultCanvas.width * r) / 2, (ph - scanResultCanvas.height * r) / 2, scanResultCanvas.width * r, scanResultCanvas.height * r);
+  doc.save('scanned-document-a4.pdf');
+});
+document.getElementById('btnPrintScan').addEventListener('click', () => printDataUrl(scanResultCanvas.toDataURL('image/png'), scanResultCanvas.width > scanResultCanvas.height ? 'A4 landscape' : 'A4 portrait'));
+document.getElementById('btnSendScanToPrint').addEventListener('click', () => { addPhotoToPrintTray(scanResultCanvas.toDataURL('image/png'), 'Scanned'); switchToTab('tab-print'); });
+document.getElementById('btnSendScanToOcr').addEventListener('click', () => { setOcrSourceDataUrl(scanResultCanvas.toDataURL('image/png')); switchToTab('tab-ocr'); });
+// END OF SCANNER.JS
