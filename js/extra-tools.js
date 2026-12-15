@@ -33,16 +33,36 @@ function renderIdCardA4() {
   const ctx = idCardA4Canvas.getContext('2d');
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, a4W, a4H);
 
-  const scale = idCardState.scalePct / 100, cardW = cmToPx(8.56 * scale), cardH = cmToPx(5.398 * scale);
-  const gapX = cmToPx(1.0), gapY = cmToPx(1.2), startX = (a4W - (cardW * 2 + gapX)) / 2;
-  const startY = Math.max(cmToPx(1.5), (a4H - (idCardState.copies * cardH + (idCardState.copies - 1) * gapY)) / 2);
+  const scale = idCardState.scalePct / 100;
+  const cardW = cmToPx(8.56 * scale), cardH = cmToPx(5.398 * scale);
+  const gapX = cmToPx(1.0);
+  const startX = (a4W - (cardW * 2 + gapX)) / 2;
+
+  // គម្លាតពីគែមខាងលើ A4 មក 6 cm
+  const startY = cmToPx(6.0);
+  let gapY = cmToPx(1.2);
+  if (idCardState.copies > 1) {
+    const availH = a4H - startY - cmToPx(0.5);
+    const maxGap = Math.floor((availH - idCardState.copies * cardH) / (idCardState.copies - 1));
+    gapY = Math.max(cmToPx(0.3), Math.min(gapY, maxGap));
+  }
 
   for (let i = 0; i < idCardState.copies; i++) {
     const y = startY + i * (cardH + gapY), x1 = startX, x2 = startX + cardW + gapX;
     if (idCardState.frontImg) drawIdCardImage(ctx, idCardState.frontImg, x1, y, cardW, cardH);
-    else { ctx.fillStyle = '#f1f5f9'; ctx.fillRect(x1, y, cardW, cardH); ctx.fillStyle = '#64748b'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ផ្នែកខាងមុខ (Front)', x1 + cardW / 2, y + cardH / 2); }
+    else {
+      ctx.fillStyle = '#f1f5f9'; ctx.fillRect(x1, y, cardW, cardH);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.strokeRect(x1, y, cardW, cardH);
+      ctx.fillStyle = '#64748b'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ផ្នែកខាងមុខ (Front)', x1 + cardW / 2, y + cardH / 2);
+    }
     if (idCardState.backImg) drawIdCardImage(ctx, idCardState.backImg, x2, y, cardW, cardH);
-    else { ctx.fillStyle = '#f1f5f9'; ctx.fillRect(x2, y, cardW, cardH); ctx.fillStyle = '#64748b'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ផ្នែកខាងក្រោយ (Back)', x2 + cardW / 2, y + cardH / 2); }
+    else {
+      ctx.fillStyle = '#f1f5f9'; ctx.fillRect(x2, y, cardW, cardH);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.strokeRect(x2, y, cardW, cardH);
+      ctx.fillStyle = '#64748b'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ផ្នែកខាងក្រោយ (Back)', x2 + cardW / 2, y + cardH / 2);
+    }
   }
 }
 
@@ -207,3 +227,4 @@ document.getElementById('btnSplitSeparatePdfs').addEventListener('click', async 
 });
 
 renderIdCardA4();
+// END OF EXTRA-TOOLS.JS
