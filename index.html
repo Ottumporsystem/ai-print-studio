@@ -4,15 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>AI Print & Photo Studio Pro</title>
-  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-title" content="Siha Pro" />
+  <title>Siha Print Pro</title>
+  <link rel="manifest" href="./manifest.json?v=7" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=6" />
+  <link rel="stylesheet" href="./style.css?v=7" />
   <style>
     .upload-box { position: relative; display: block; overflow: hidden; }
     .upload-box input[type="file"] { display: block !important; position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; z-index: 2; }
@@ -26,15 +28,15 @@
   <script async src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script async src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script async src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script defer src="./js/app.js?v=6"></script>
-  <script defer src="./js/scanner.js?v=6"></script>
-  <script defer src="./js/id-photo.js?v=6"></script>
-  <script defer src="./js/print-sheet.js?v=6"></script>
-  <script defer src="./js/extra-tools.js?v=6"></script>
+  <script defer src="./js/app.js?v=7"></script>
+  <script defer src="./js/scanner.js?v=7"></script>
+  <script defer src="./js/id-photo.js?v=7"></script>
+  <script defer src="./js/print-sheet.js?v=7"></script>
+  <script defer src="./js/extra-tools.js?v=7"></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-badge">AI Print Studio Pro</span><span data-i18n="appTitle">ស្ទូឌីយោព្រីន និងកែរូបថតឆ្លាតវៃ</span></div>
+    <div class="brand"><span class="brand-badge">Siha Print Pro</span><span data-i18n="appTitle">ស្ទូឌីយោព្រីន និងកែរូបថតឆ្លាតវៃ</span></div>
     <div class="top-actions">
       <div class="pill" id="cvStatusPill"><span class="dot"></span> <span>OpenCV: កំពុងផ្ទុក...</span></div>
       <div class="pill" id="aiStatusPill"><span class="dot"></span> <span>AI Pro: រួចរាល់</span></div>
@@ -45,11 +47,11 @@
 
   <nav class="nav-tabs">
     <button class="tab-btn active" data-tab="tab-scan" data-i18n="tabScan">១. ស្កេន Magic Pro</button>
-    <button class="tab-btn" data-tab="tab-id" data-i18n="tabId">២. កាត់តរូបកាត & អាវធំ Pro</button>
+    <button class="tab-btn" data-tab="tab-id" data-i18n="tabId">២. កាត់តរូបកាត &amp; អាវធំ Pro</button>
     <button class="tab-btn" data-tab="tab-print" data-i18n="tabPrint">៣. ផ្ទាំងព្រីន 15×10 cm</button>
     <button class="tab-btn" data-tab="tab-idcard" data-i18n="tabIdCard">៤. ព្រីនអត្តសញ្ញាណប័ណ្ណ A4</button>
     <button class="tab-btn" data-tab="tab-ocr" data-i18n="tabOcr">៥. OCR អានអក្សរខ្មែរ</button>
-    <button class="tab-btn" data-tab="tab-pdf" data-i18n="tabPdf">៦. ផ្គុំ & បំបែក PDF</button>
+    <button class="tab-btn" data-tab="tab-pdf" data-i18n="tabPdf">៦. ផ្គុំ &amp; បំបែក PDF</button>
   </nav>
 
   <main class="main-wrap">
@@ -219,7 +221,7 @@
 
   <div class="modal-backdrop" id="installModal">
     <div class="modal-card">
-      <div class="modal-header"><h3 style="margin:0;color:var(--primary);">📲 ដំឡើង AI Print Studio ជា App</h3><button class="btn btn-sm" id="btnCloseInstallModal">✕</button></div>
+      <div class="modal-header"><h3 style="margin:0;color:var(--primary);">📲 ដំឡើង Siha Print Pro ជា App</h3><button class="btn btn-sm" id="btnCloseInstallModal">✕</button></div>
       <div id="installModalBody" style="font-size:0.9rem;line-height:1.6;"></div>
     </div>
   </div>
